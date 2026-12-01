@@ -145,6 +145,22 @@ class AuthControllerTest {
     }
 
     @Test
+    void login_withMissingPasswordOrIncorrectPassword_returnsSameMessage() throws Exception {
+        when(employeeRepository.findLoginMatches("GG100"))
+                .thenReturn(List.<Object[]>of(new Object[]{
+                        "staff@example.com", null, "GG100", "EMPLOYEE", true, "ACTIVE", "Staff"
+                }));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"GG100","password":"incorrect"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Username or password might be incorrect."));
+    }
+
+    @Test
     void login_withBlankPassword_returnsBadRequest() throws Exception {
 
         AuthDtos.LoginRequest request =
