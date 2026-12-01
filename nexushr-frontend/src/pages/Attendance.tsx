@@ -690,6 +690,10 @@ export interface LeaveRequest {
   endDate: string;
   reason: string;
   leaveType?: "CASUAL" | "SICK" | "EARNED" | "COMP_OFF" | "LOP" | string;
+  siteTitle?: string | null;
+  siteLatitude?: number | null;
+  siteLongitude?: number | null;
+  siteAccuracyMeters?: number | null;
   halfDay?: boolean;
   status: "PENDING" | "APPROVED" | "REJECTED";
 }
@@ -712,6 +716,7 @@ export async function createLeave(
   reason: string,
   leaveType = "EARNED",
   halfDay = false,
+  site?: { title: string; latitude: number; longitude: number; accuracy: number },
 ) {
   return attendanceRequest<LeaveRequest>("/leaves", {
     method: "POST",
@@ -722,6 +727,12 @@ export async function createLeave(
       reason,
       leaveType,
       halfDay,
+      ...(site ? {
+        siteTitle: site.title,
+        siteLatitude: site.latitude,
+        siteLongitude: site.longitude,
+        siteAccuracyMeters: site.accuracy,
+      } : {}),
     }),
   });
 }

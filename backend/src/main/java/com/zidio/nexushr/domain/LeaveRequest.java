@@ -45,6 +45,18 @@ public class LeaveRequest {
     @Column(name = "leave_type", length = 20)
     private String leaveType;
 
+    @Column(name = "site_title", length = 200)
+    private String siteTitle;
+
+    @Column(name = "site_latitude")
+    private Double siteLatitude;
+
+    @Column(name = "site_longitude")
+    private Double siteLongitude;
+
+    @Column(name = "site_accuracy_meters")
+    private Double siteAccuracyMeters;
+
     @Column(name = "half_day", nullable = false)
     private boolean halfDay = false;
 
@@ -107,6 +119,38 @@ public class LeaveRequest {
 
     public void setLeaveType(String leaveType) {
         this.leaveType = leaveType;
+    }
+
+    public String getSiteTitle() {
+        return siteTitle;
+    }
+
+    public void setSiteTitle(String siteTitle) {
+        this.siteTitle = siteTitle;
+    }
+
+    public Double getSiteLatitude() {
+        return siteLatitude;
+    }
+
+    public void setSiteLatitude(Double siteLatitude) {
+        this.siteLatitude = siteLatitude;
+    }
+
+    public Double getSiteLongitude() {
+        return siteLongitude;
+    }
+
+    public void setSiteLongitude(Double siteLongitude) {
+        this.siteLongitude = siteLongitude;
+    }
+
+    public Double getSiteAccuracyMeters() {
+        return siteAccuracyMeters;
+    }
+
+    public void setSiteAccuracyMeters(Double siteAccuracyMeters) {
+        this.siteAccuracyMeters = siteAccuracyMeters;
     }
 
     public boolean isHalfDay() {

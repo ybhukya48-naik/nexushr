@@ -19,12 +19,10 @@ import {
   getHolidays,
   type PayrollRecord,
   getMyAttendanceStatus,
-  changeOwnPassword,
   completeOwnProfile,
   login as apiLogin,
   register as apiRegister,
   resetLoginPassword,
-  resetOwnPassword,
   setLoginPassword,
   getAiWorkforceDashboard,
   fetchEmployeePhoto,
@@ -41,6 +39,7 @@ import {
 import {
   checkOut,
   officeCheckIn,
+  readOfficeLocation,
   startLunch,
   endLunch,
   getAttendanceAudit,
@@ -222,22 +221,13 @@ function AppRoutes() {
   const [myPhoto, setMyPhoto] = useState("");
   const [bellOpen, setBellOpen] = useState(false);
   const [bellItems, setBellItems] = useState<NotificationResponse[]>([]);
-  const [accountStep, setAccountStep] = useState<"password" | "profile" | "done">(() => {
-    if (localStorage.getItem("nexushr_must_change_password") === "1") {
-      return "password";
-    }
-    if (localStorage.getItem("nexushr_profile_needed") === "1") {
-      return "profile";
-    }
-    return "done";
-  });
-  const [nextPassword, setNextPassword] = useState("");
-  const [confirmNextPassword, setConfirmNextPassword] = useState("");
+  const [accountStep, setAccountStep] = useState<"profile" | "done">(() =>
+    localStorage.getItem("nexushr_profile_needed") === "1" ? "profile" : "done"
+  );
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
   const [accountError, setAccountError] = useState("");
-  const [accountNotice, setAccountNotice] = useState("");
   const [accountSaving, setAccountSaving] = useState(false);
 
   useEffect(() => {
@@ -353,7 +343,7 @@ function AppRoutes() {
         .catch(() => {
           if (!cancelled) setAttendanceAlert("Attendance connection failed. Check your internet connection.");
         });
-    }, 60000);
+    }, 180000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -377,41 +367,9 @@ function AppRoutes() {
     navigate(door, { replace: true });
   }
 
-  async function saveNewPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAccountError("");
-    setAccountNotice("");
-    if (nextPassword.length < 8) {
-      setAccountError("Password must contain at least 8 characters.");
-      return;
-    }
-    if (nextPassword !== confirmNextPassword) {
-      setAccountError("Passwords do not match.");
-      return;
-    }
-    setAccountSaving(true);
-    try {
-      await changeOwnPassword(nextPassword);
-      localStorage.removeItem("nexushr_must_change_password");
-      setNextPassword("");
-      setConfirmNextPassword("");
-      if (["EMPLOYEE", "HR", "MANAGER"].includes(role) && localStorage.getItem("nexushr_profile_needed") === "1") {
-        setAccountStep("profile");
-      } else {
-        localStorage.removeItem("nexushr_profile_needed");
-        setAccountStep("done");
-      }
-    } catch (err) {
-      setAccountError(err instanceof Error ? err.message : "Could not save the password.");
-    } finally {
-      setAccountSaving(false);
-    }
-  }
-
   async function saveNewProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAccountError("");
-    setAccountNotice("");
     if (!profileName.trim()) {
       setAccountError("Enter your name.");
       return;
@@ -427,24 +385,6 @@ function AppRoutes() {
       setAccountStep("done");
     } catch (err) {
       setAccountError(err instanceof Error ? err.message : "Could not save the profile.");
-    } finally {
-      setAccountSaving(false);
-    }
-  }
-
-  async function resetSignedInPassword() {
-    setAccountError("");
-    setAccountNotice("");
-    setAccountSaving(true);
-    try {
-      const result = await resetOwnPassword();
-      setNextPassword("");
-      setConfirmNextPassword("");
-      setAccountStep("password");
-      localStorage.setItem("nexushr_must_change_password", "1");
-      setAccountNotice(`Password reset. Default password is ${result.temporaryPassword}. Set a new password now.`);
-    } catch (err) {
-      setAccountError(err instanceof Error ? err.message : "Could not reset the password.");
     } finally {
       setAccountSaving(false);
     }
@@ -467,55 +407,30 @@ function AppRoutes() {
     );
   }
 
-  if (accountStep !== "done") {
+  if (accountStep === "profile") {
     return (
       <div className="login-page">
-        <form className="login-card" onSubmit={accountStep === "password" ? saveNewPassword : saveNewProfile}>
+        <form className="login-card" onSubmit={saveNewProfile}>
           <div className="login-card-header">
-            <h2>{accountStep === "password" ? "Set your password" : "Create your profile"}</h2>
-            <p>
-              {accountStep === "password"
-                ? "You are signed in. Set a new password, or reset it to the company default. Your profile comes next, then the dashboard."
-                : "Your employee ID and designation are already saved. Add your name and phone. The email can stay as the company email, or you can change it. The dashboard opens after this."}
-            </p>
+            <h2>Create your profile</h2>
+            <p>Your employee ID and designation are already saved. Add your name and phone before opening the dashboard.</p>
           </div>
-          {accountNotice && <p className="login-notice">{accountNotice}</p>}
           {accountError && <div role="alert" className="login-error">{accountError}</div>}
-          {accountStep === "password" ? (
-            <>
-              <label>
-                New password
-                <PasswordField value={nextPassword} autoComplete="new-password" onChange={setNextPassword} />
-              </label>
-              <label>
-                Confirm password
-                <PasswordField value={confirmNextPassword} autoComplete="new-password" onChange={setConfirmNextPassword} />
-              </label>
-            </>
-          ) : (
-            <>
-              <label>
-                Full name
-                <input value={profileName} onChange={(event) => setProfileName(event.target.value)} />
-              </label>
-              <label>
-                Phone
-                <input value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} />
-              </label>
-              <label>
-                Email
-                <input type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} />
-              </label>
-            </>
-          )}
+          <label>
+            Full name
+            <input value={profileName} onChange={(event) => setProfileName(event.target.value)} />
+          </label>
+          <label>
+            Phone
+            <input value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} />
+          </label>
+          <label>
+            Email
+            <input type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} />
+          </label>
           <button className="primary-button" type="submit" disabled={accountSaving}>
-            {accountSaving ? "Saving..." : accountStep === "password" ? "Set password" : "Save profile"}
+            {accountSaving ? "Saving..." : "Save profile"}
           </button>
-          {accountStep === "password" && role === "EMPLOYEE" && (
-            <button className="quiet-button" type="button" onClick={() => void resetSignedInPassword()} disabled={accountSaving}>
-              Reset password
-            </button>
-          )}
           <button className="quiet-button" type="button" onClick={handleLogout}>Logout</button>
         </form>
       </div>
@@ -877,11 +792,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
       return;
     }
     beginWebsiteSession();
-    if (response.mustChangePassword) {
-      localStorage.setItem("nexushr_must_change_password", "1");
-    } else {
-      localStorage.removeItem("nexushr_must_change_password");
-    }
+    localStorage.removeItem("nexushr_must_change_password");
     if (["EMPLOYEE", "HR", "MANAGER"].includes(signedInRole) && response.profileCompleted === false) {
       localStorage.setItem("nexushr_profile_needed", "1");
     } else {
@@ -1162,13 +1073,13 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
               )}
 
               <label>
-                <span>{creating ? "cyond email or Gorle employee code" : passwordHelp === "forgot" ? "cyond email or Gorle employee code" : "Email or employee code"}</span>
+                <span>{kind === "employee" || kind === "manager" || passwordHelp === "forgot" ? "Email" : "Email or employee code"}</span>
                 <div className="login-input-wrap">
                   <input
-                    type="text"
+                    type={kind === "employee" || kind === "manager" || passwordHelp === "forgot" ? "email" : "text"}
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
-                    placeholder="name@cyond.com or Gorle code"
+                    placeholder={kind === "employee" || kind === "manager" || passwordHelp === "forgot" ? "Your employee email" : "name@company.com or employee code"}
                     autoComplete="username"
                     required
                   />
@@ -1188,7 +1099,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                   </div>
                 </label>
               )}
-              {!creating && passwordHelp === null && (
+              {!creating && passwordHelp === null && (kind === "employee" || kind === "manager") && (
                 <div className="password-help-links">
                   <button className="login-help-button" type="button" onClick={() => { setPasswordHelp("change"); setError(""); setNotice(""); }}>Change password</button>
                   <button className="login-help-button" type="button" onClick={() => { setPasswordHelp("forgot"); setError(""); setNotice(""); }}>Forgot password</button>
@@ -1251,9 +1162,9 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                 <p className="login-notice">
                   Use the email address assigned to your account, or your employee code.
                 </p>
-              ) : employee ? (
+              ) : employee || kind === "manager" ? (
                 <p className="login-notice">
-                  cyond uses the email. Gorle Group uses the employee code. If you are new, create your profile. HR does not add it.
+                  Sign in with your saved employee email and password.
                 </p>
               ) : null}
 
@@ -2019,21 +1930,32 @@ function EmployeeDashboard() {
                       className="secondary-button"
                       disabled={Boolean(dutyBusy) || Boolean(sent)}
                       onClick={() => {
-                        if (!employee) {
-                          return;
-                        }
-                        setDutyBusy(choice.type);
-                        setDutyNote("");
-                        void createLeave(employee.id, today, today, choice.label, choice.type, false)
-                          .then(async () => {
+                        if (!employee) return;
+                        void (async () => {
+                          let site: { title: string; latitude: number; longitude: number; accuracy: number } | undefined;
+                          if (choice.type.startsWith("SITE_")) {
+                            const title = window.prompt("Site title or project name");
+                            if (!title?.trim()) return;
+                            const place = await readOfficeLocation();
+                            if (!place) {
+                              setDutyNote("Allow location access, then submit the site visit again.");
+                              return;
+                            }
+                            site = { title: title.trim(), ...place };
+                          }
+                          setDutyBusy(choice.type);
+                          setDutyNote("");
+                          try {
+                            await createLeave(employee.id, today, today, site?.title || choice.label, choice.type, false, site);
                             const leaves = await getLeaves();
                             setMyLeaves(Array.isArray(leaves) ? leaves : []);
                             setDutyNote(`${choice.label} was sent to HR.`);
-                          })
-                          .catch((err) => {
+                          } catch (err) {
                             setDutyNote(err instanceof Error ? err.message : "Unable to send this request.");
-                          })
-                          .finally(() => setDutyBusy(""));
+                          } finally {
+                            setDutyBusy("");
+                          }
+                        })();
                       }}
                     >
                       <strong>{choice.label}</strong>

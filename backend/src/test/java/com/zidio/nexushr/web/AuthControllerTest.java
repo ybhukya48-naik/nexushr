@@ -185,31 +185,61 @@ class AuthControllerTest {
     }
 
     @Test
-    void login_withEmployeeCodeAndPassword_returnsToken() throws Exception {
+    void login_withEmployeeCode_rejectsUseOfEmailInstead() throws Exception {
         String hash = new BCryptPasswordEncoder().encode("newpassword1");
         when(employeeRepository.findLoginMatches("GG100"))
                 .thenReturn(List.<Object[]>of(new Object[]{
-                        "staff@gorlegroup.com",
-                        hash,
-                        "GG100",
-                        "EMPLOYEE",
-                        true,
-                        "ACTIVE",
-                        "Staff Name",
-                        "GORLE"
+                        "staff@gorlegroup.com", hash, "GG100", "EMPLOYEE", true, "ACTIVE", "Staff Name", "GORLE"
                 }));
-        when(jwtTokenService.generate(anyString(), anyMap()))
-                .thenReturn("employee-token");
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"GG100","password":"newpassword1"}
                                 """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Employees and managers sign in with their email address."));
+    }
+
+    @Test
+    void login_withGorleEmployeeEmail_returnsToken() throws Exception {
+        String hash = new BCryptPasswordEncoder().encode("newpassword1");
+        when(employeeRepository.findLoginMatches("staff@gorlegroup.com"))
+                .thenReturn(List.<Object[]>of(new Object[]{
+                        "staff@gorlegroup.com", hash, "GG100", "EMPLOYEE", true, "ACTIVE", "Staff Name", "GORLE"
+                }));
+        when(employeeRepository.findByEmailIgnoreCase("staff@gorlegroup.com"))
+                .thenReturn(Optional.empty());
+        when(jwtTokenService.generate(anyString(), anyMap()))
+                .thenReturn("employee-token");
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"staff@gorlegroup.com","password":"newpassword1"}
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("employee-token"))
-                .andExpect(jsonPath("$.role").value("EMPLOYEE"))
-                .andExpect(jsonPath("$.username").value("Staff Name"));
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+    }
+
+    @Test
+    void resetPassword_fixedHrAccountIsRejectedBeforeEmailIsSent() throws Exception {
+        Employee hr = new Employee();
+        hr.setRoleType(RoleType.HR);
+        hr.setEmail("hr@gorlegroup.com");
+        when(employeeService.findAccountForPasswordHelp("hr@gorlegroup.com")).thenReturn(hr);
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("This management login uses a fixed password. Contact the system owner."))
+                .when(employeeService).requirePasswordMayChange(hr);
+
+        mockMvc.perform(post("/api/v1/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"hr@gorlegroup.com"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This management login uses a fixed password. Contact the system owner."));
+        org.mockito.Mockito.verifyNoInteractions(resendEmailService);
     }
 
     @Test

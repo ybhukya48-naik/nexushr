@@ -11,6 +11,7 @@ import {
 import {
   createLeave,
   getLeaves,
+  readOfficeLocation,
   updateLeaveStatus,
   type LeaveRequest,
 } from "./Attendance";
@@ -31,6 +32,8 @@ export default function Leave() {
   const [endDate, setEndDate] = useState("");
   const [reason, setReason] = useState("");
   const [leaveType, setLeaveType] = useState("CASUAL");
+  const [siteTitle, setSiteTitle] = useState("");
+  const [siteLocation, setSiteLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [halfDay, setHalfDay] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -125,6 +128,11 @@ export default function Leave() {
       setSaving(false);
       return;
     }
+    if (leaveType.startsWith("SITE_") && (!siteTitle.trim() || !siteLocation)) {
+      setError("Add the site title and upload the current site location.");
+      setSaving(false);
+      return;
+    }
 
     try {
       await createLeave(
@@ -134,12 +142,15 @@ export default function Leave() {
         reason.trim(),
         leaveType,
         halfDay,
+        siteLocation ? { title: siteTitle.trim(), ...siteLocation } : undefined,
       );
 
       setMessage("Leave request submitted successfully.");
       setStartDate("");
       setEndDate("");
       setReason("");
+      setSiteTitle("");
+      setSiteLocation(null);
 
       await load();
 
@@ -311,7 +322,7 @@ export default function Leave() {
             <ul>
               {teamOff.map((leave) => (
                 <li key={leave.id}>
-                  {leave.employee?.fullName || "Employee"} · {typeName(leave.leaveType)} · {leave.startDate} to {leave.endDate}
+                  {leave.employee?.fullName || "Employee"} · {typeName(leave.leaveType)}{leave.siteTitle ? ` · ${leave.siteTitle}` : ""} · {leave.startDate} to {leave.endDate}
                 </li>
               ))}
             </ul>
@@ -413,6 +424,43 @@ export default function Leave() {
                 <option value="SITE_EVENING">Evening site visit</option>
               </select>
             </label>
+
+            {leaveType.startsWith("SITE_") && (
+              <>
+                <label>
+                  Site title
+                  <input
+                    value={siteTitle}
+                    maxLength={200}
+                    onChange={(event) => setSiteTitle(event.target.value)}
+                    placeholder="Client, project, or site name"
+                    required
+                  />
+                </label>
+                <label>
+                  Site location
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      void readOfficeLocation().then((place) => {
+                        if (!place) {
+                          setError("Location is unavailable. Allow location access and try again.");
+                          return;
+                        }
+                        setSiteLocation(place);
+                      });
+                    }}
+                  >
+                    {siteLocation ? "Location uploaded" : "Upload current location"}
+                  </button>
+                  {siteLocation && (
+                    <span>{siteLocation.latitude.toFixed(5)}, {siteLocation.longitude.toFixed(5)}</span>
+                  )}
+                </label>
+              </>
+            )}
 
             <label>
               Day
@@ -526,7 +574,13 @@ export default function Leave() {
 
                     <td>{days}</td>
 
-                    <td>{leave.reason}</td>
+                    <td>
+                      {leave.siteTitle && <div><strong>{leave.siteTitle}</strong></div>}
+                      {leave.reason}
+                      {leave.siteLatitude != null && leave.siteLongitude != null && (
+                        <div>{leave.siteLatitude.toFixed(5)}, {leave.siteLongitude.toFixed(5)}</div>
+                      )}
+                    </td>
 
                     <td>
                       <span

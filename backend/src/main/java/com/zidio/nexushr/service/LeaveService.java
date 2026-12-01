@@ -73,6 +73,9 @@ public class LeaveService {
             throw badRequest("Leave reason is required");
         }
 
+        request.setLeaveType(normalizeLeaveType(request.getLeaveType()));
+        validateSiteRequest(request);
+
         Employee employee = employeeRepository
                 .findById(request.getEmployee().getId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -101,7 +104,6 @@ public class LeaveService {
             );
         }
 
-        request.setLeaveType(normalizeLeaveType(request.getLeaveType()));
         enforceLeavePolicy(employee.getId(), request);
 
         request.setEmployee(employee);
@@ -211,6 +213,29 @@ public class LeaveService {
                 || "SITE_MORNING".equals(type)
                 || "SITE_AFTERNOON".equals(type)
                 || "SITE_EVENING".equals(type);
+    }
+
+    private void validateSiteRequest(LeaveRequest request) {
+        if (!request.getLeaveType().startsWith("SITE_")) {
+            return;
+        }
+        if (request.getSiteTitle() == null || request.getSiteTitle().isBlank()) {
+            throw badRequest("Site title is required for a site visit");
+        }
+        if (request.getSiteTitle().trim().length() > 200) {
+            throw badRequest("Site title must be 200 characters or fewer");
+        }
+        Double latitude = request.getSiteLatitude();
+        Double longitude = request.getSiteLongitude();
+        if (latitude == null || longitude == null
+                || latitude < -90 || latitude > 90
+                || longitude < -180 || longitude > 180) {
+            throw badRequest("Upload the site location before submitting the visit");
+        }
+        if (request.getSiteAccuracyMeters() != null && request.getSiteAccuracyMeters() < 0) {
+            throw badRequest("Site location accuracy cannot be negative");
+        }
+        request.setSiteTitle(request.getSiteTitle().trim());
     }
 
     private String normalizeLeaveType(String leaveType) {

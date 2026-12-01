@@ -312,13 +312,16 @@ public class AuthController {
         String value = typed == null ? "" : typed.trim();
         boolean email = value.contains("@");
         boolean code = employeeCode != null && employeeCode.equalsIgnoreCase(value);
-        if ("GORLE".equalsIgnoreCase(companyCode)) {
-            if (code || (email && "HR".equalsIgnoreCase(role))) {
+        boolean privileged = "SUPER_ADMIN".equalsIgnoreCase(role)
+                || "ADMIN".equalsIgnoreCase(role)
+                || "HR".equalsIgnoreCase(role);
+        if (privileged) {
+            if (email || code) {
                 return null;
             }
-            return "Gorle Group signs in with the employee code, not the email.";
+            return "Use the saved email or employee code for this management account.";
         }
-        return email ? null : "cyond signs in with the email, not the employee code.";
+        return email ? null : "Employees and managers sign in with their email address.";
     }
 
     private boolean passwordMatches(String rawPassword, String storedHash) {
@@ -382,6 +385,7 @@ public class AuthController {
         try {
             String email = request == null ? "" : request.email();
             Employee employee = employeeService.findAccountForPasswordHelp(email);
+            employeeService.requirePasswordMayChange(employee);
             String temporary = employeeService.newSignInPassword();
             boolean gorle = employee.getCompany() != null
                     && "GORLE".equalsIgnoreCase(employee.getCompany().getCode());
@@ -419,7 +423,7 @@ public class AuthController {
             }
             employeeService.storeEmailedPassword(employee.getId(), temporary);
             return ResponseEntity.ok(Map.of(
-                    "message", "A sign-in password was sent to " + employee.getEmail() + ". Use it to sign in, then set a new password."
+                    "message", "A new sign-in password was sent to " + employee.getEmail() + ". Use it to sign in."
             ));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));

@@ -14,6 +14,7 @@ import {
 import {
   checkOut,
   officeCheckIn,
+  readOfficeLocation,
   startLunch,
   endLunch,
   createLeave,
@@ -705,20 +706,31 @@ export default function Dashboard() {
                 type="button"
                 disabled={!me || Boolean(dutyBusy) || Boolean(sent)}
                 onClick={() => {
-                  if (!me) {
-                    return;
-                  }
-                  setDutyBusy(choice.type);
-                  setDutyNote("");
-                  void createLeave(me.id, today, today, choice.label, choice.type, false)
-                    .then(() => {
+                  if (!me) return;
+                  void (async () => {
+                    let site: { title: string; latitude: number; longitude: number; accuracy: number } | undefined;
+                    if (choice.type.startsWith("SITE_")) {
+                      const title = window.prompt("Site title or project name");
+                      if (!title?.trim()) return;
+                      const place = await readOfficeLocation();
+                      if (!place) {
+                        setDutyNote("Allow location access, then submit the site visit again.");
+                        return;
+                      }
+                      site = { title: title.trim(), ...place };
+                    }
+                    setDutyBusy(choice.type);
+                    setDutyNote("");
+                    try {
+                      await createLeave(me.id, today, today, site?.title || choice.label, choice.type, false, site);
                       setDutyNote(`${choice.label} was sent for HR approval.`);
                       setRefreshTick((value) => value + 1);
-                    })
-                    .catch((err) => {
+                    } catch (err) {
                       setDutyNote(err instanceof Error ? err.message : "Unable to send this request.");
-                    })
-                    .finally(() => setDutyBusy(""));
+                    } finally {
+                      setDutyBusy("");
+                    }
+                  })();
                 }}
               >
                 <strong>{choice.label}</strong>

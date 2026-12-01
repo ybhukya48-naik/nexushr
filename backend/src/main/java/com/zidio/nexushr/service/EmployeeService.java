@@ -165,7 +165,18 @@ public class EmployeeService {
             EmployeeRequest request) {
 
         Employee employee = findById(id);
-
+        boolean fixedManagementAccount = isFixedManagementAccount(employee);
+        if (fixedManagementAccount
+                && (request.getEmployeeCode() != null && !request.getEmployeeCode().isBlank()
+                    && !request.getEmployeeCode().equalsIgnoreCase(employee.getEmployeeCode())
+                || request.getEmail() != null && !request.getEmail().isBlank()
+                    && !request.getEmail().equalsIgnoreCase(employee.getEmail())
+                || request.getRoleType() != null && request.getRoleType() != employee.getRoleType())) {
+            throw new IllegalArgumentException("This management login identity is fixed and cannot be changed.");
+        }
+        if (fixedManagementAccount && request.getPassword() != null && !request.getPassword().isBlank()) {
+            requirePasswordMayChange(employee);
+        }
 
         boolean companyChanged = request.getCompanyCode() != null && !request.getCompanyCode().isBlank()
                 && (employee.getCompany() == null
@@ -367,6 +378,7 @@ public class EmployeeService {
             throw new IllegalArgumentException("Password must contain at least 8 characters");
         }
         Employee employee = findById(id);
+        requirePasswordMayChange(employee);
         employee.setPassword(passwordEncoder.encode(newPassword));
         employee.setPasswordChangeRequired(false);
         return employeeRepository.save(employee);
@@ -382,6 +394,9 @@ public class EmployeeService {
             employee.setPhone(phone.trim());
         }
         if (email != null && !email.isBlank()) {
+            if (isFixedManagementAccount(employee) && !email.equalsIgnoreCase(employee.getEmail())) {
+                throw new IllegalArgumentException("This management login email is fixed and cannot be changed.");
+            }
             String nextEmail = email.trim().toLowerCase();
             if (!nextEmail.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
                 throw new IllegalArgumentException("Enter a valid email address");
@@ -404,6 +419,7 @@ public class EmployeeService {
 
     public void setPasswordFromLogin(String email, String currentPassword, String newPassword) {
         Employee employee = findAccountForPasswordHelp(email);
+        requirePasswordMayChange(employee);
         if (newPassword == null || newPassword.length() < 8) {
             throw new IllegalArgumentException("Password must contain at least 8 characters");
         }
@@ -457,16 +473,28 @@ public class EmployeeService {
         }
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new IllegalArgumentException("No account uses this email"));
+        requirePasswordMayChange(employee);
         employee.setPassword(passwordEncoder.encode(temporary));
-        employee.setPasswordChangeRequired(true);
+        employee.setPasswordChangeRequired(false);
         employeeRepository.save(employee);
     }
 
+    public void requirePasswordMayChange(Employee employee) {
+        if (isFixedManagementAccount(employee)) {
+            throw new IllegalArgumentException("This management login uses a fixed password. Contact the system owner.");
+        }
+    }
+
+    private static boolean isFixedManagementAccount(Employee employee) {
+        RoleType role = employee == null ? null : employee.getRoleType();
+        return role == RoleType.HR || role == RoleType.SUPER_ADMIN;
+    }
+
     private String applyDefaultPassword(Employee employee) {
-        // Always issue a fresh random temporary — never reuse company-wide defaults.
+        requirePasswordMayChange(employee);
         String temporary = newSignInPassword();
         employee.setPassword(passwordEncoder.encode(temporary));
-        employee.setPasswordChangeRequired(true);
+        employee.setPasswordChangeRequired(false);
         employeeRepository.save(employee);
         return temporary;
     }

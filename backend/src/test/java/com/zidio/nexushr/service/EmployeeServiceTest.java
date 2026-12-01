@@ -499,6 +499,45 @@ class EmployeeServiceTest {
     }
 
     @Test
+    void fixedManagementPasswordsCannotBeChanged() {
+        employee.setRoleType(RoleType.HR);
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+
+        assertThatThrownBy(() -> employeeService.changeOwnPassword(1L, "NewPassword@123"))
+                .hasMessageContaining("fixed password");
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(employeeRepository, never()).save(any(Employee.class));
+    }
+
+    @Test
+    void fixedManagementLoginCannotBeUpdated() {
+        employee.setRoleType(RoleType.SUPER_ADMIN);
+        employee.setEmployeeCode("310310");
+        employee.setEmail("admin@gorlegroup.com");
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        EmployeeRequest request = new EmployeeRequest();
+        request.setEmployeeCode("different-code");
+        request.setEmail("different@example.com");
+        request.setPassword("Different@123");
+
+        assertThatThrownBy(() -> employeeService.update(1L, request))
+                .hasMessageContaining("identity is fixed");
+        verify(employeeRepository, never()).save(any(Employee.class));
+    }
+
+    @Test
+    void emailedPasswordBecomesTheEmployeeSignInPassword() {
+        employee.setRoleType(RoleType.EMPLOYEE);
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(passwordEncoder.encode("AbC1234567")).thenReturn("encoded-email-password");
+
+        employeeService.storeEmailedPassword(1L, "AbC1234567");
+
+        assertThat(employee.getPassword()).isEqualTo("encoded-email-password");
+        assertThat(employee.isPasswordChangeRequired()).isFalse();
+    }
+
+    @Test
     void delete_removesEmployeeAndRelatedRows() {
 
         employee.setRoleType(RoleType.EMPLOYEE);

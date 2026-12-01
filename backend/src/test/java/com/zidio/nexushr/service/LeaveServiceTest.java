@@ -58,6 +58,35 @@ class LeaveServiceTest {
     }
 
     @Test
+    void create_siteVisitRequiresTitleAndLocation() {
+        leaveRequest.setLeaveType("SITE_MORNING");
+
+        assertThatThrownBy(() -> leaveService.create(leaveRequest))
+                .hasMessageContaining("Site title is required");
+        verifyNoInteractions(employeeRepository, leaveRequestRepository);
+    }
+
+    @Test
+    void create_siteVisitStoresTitleAndCoordinates() {
+        leaveRequest.setStartDate(LocalDate.of(2026, 8, 10));
+        leaveRequest.setEndDate(leaveRequest.getStartDate());
+        leaveRequest.setLeaveType("site_morning");
+        leaveRequest.setSiteTitle("Metro project site");
+        leaveRequest.setSiteLatitude(17.43);
+        leaveRequest.setSiteLongitude(78.44);
+        leaveRequest.setSiteAccuracyMeters(20.0);
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(leaveRequestRepository.existsOverlappingLeave(anyLong(), any(), any(), anyCollection())).thenReturn(false);
+        when(leaveRequestRepository.save(leaveRequest)).thenReturn(leaveRequest);
+
+        LeaveRequest result = leaveService.create(leaveRequest);
+
+        assertThat(result.getLeaveType()).isEqualTo("SITE_MORNING");
+        assertThat(result.getSiteTitle()).isEqualTo("Metro project site");
+        assertThat(result.getSiteLatitude()).isEqualTo(17.43);
+    }
+
+    @Test
     void create_savesAndReturnsLeaveRequest() {
         when(employeeRepository.findById(1L))
                 .thenReturn(Optional.of(employee));
