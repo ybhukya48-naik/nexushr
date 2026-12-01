@@ -229,6 +229,15 @@ export default function Dashboard() {
           return;
         }
         setMe(current);
+        void getEmployeeAttendance(current.id)
+          .then((history) => {
+            if (!cancelled) {
+              setSelfHistory(history);
+              const todayRecord = history.find((row) => row.attendanceDate?.slice(0, 10) === today);
+        if (todayRecord) setSelfRecord(todayRecord);
+            }
+          })
+          .catch(() => undefined);
         const companyPeople = asList<EmployeeResponse>(employees).filter((employee) =>
           isCompanyMatch(employee.companyCode, company) && employee.active);
         const listedPeople = companyPeople.filter((employee) => isListedEmployee(employee.roleType));
