@@ -146,6 +146,32 @@ class AttendanceServiceTest {
     }
 
     @Test
+    void extendedLunchDoesNotAddUnattendedMinutesToWorkingHours() {
+        employee.setId(100L);
+        AttendanceRecord lunch = new AttendanceRecord();
+        lunch.setEmployee(employee);
+        lunch.setAttendanceDate(LocalDate.now(AttendanceService.COMPANY_ZONE));
+        lunch.setCheckInTime(LocalDateTime.now(AttendanceService.COMPANY_ZONE).minusHours(5));
+        lunch.setSessionStartedAt(null);
+        lunch.setLunchStartedAt(LocalDateTime.now(AttendanceService.COMPANY_ZONE).minusHours(3));
+        lunch.setClosedWorkMinutes(120);
+        lunch.setWorkMinutes(120);
+        lunch.setBreakMinutes(0);
+        lunch.setManualLunch(true);
+        when(employeeRepository.findById(100L)).thenReturn(java.util.Optional.of(employee));
+        when(attendanceRepository.lockByEmployeeAndDate(eq(100L), any(LocalDate.class)))
+                .thenReturn(java.util.Optional.of(lunch));
+        when(attendanceRepository.save(lunch)).thenReturn(lunch);
+
+        AttendanceRecord result = attendanceService.lunch(100L, false);
+
+        assertThat(result.getClosedWorkMinutes()).isEqualTo(120);
+        assertThat(result.getWorkMinutes()).isEqualTo(120);
+        assertThat(result.getBreakMinutes()).isEqualTo(60);
+        assertThat(result.getSessionStartedAt()).isNotNull();
+    }
+
+    @Test
     void generatePayroll_usesStoredAnnualCtcForNewRecords() {
         employee.setBaseSalary(new BigDecimal("50000"));
         employee.setAnnualCtc(new BigDecimal("1200000"));

@@ -374,8 +374,9 @@ public class AttendanceService {
             if (record.getLunchStartedAt() == null) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Lunch has not been started");
             }
-            record.setBreakMinutes((record.getBreakMinutes() == null ? 0 : record.getBreakMinutes())
-                    + AttendanceRules.sessionMinutes(record.getLunchStartedAt(), now));
+            int elapsedLunch = AttendanceRules.sessionMinutes(record.getLunchStartedAt(), now);
+            record.setBreakMinutes(Math.min(AttendanceRules.LUNCH_MINUTES,
+                    (record.getBreakMinutes() == null ? 0 : record.getBreakMinutes()) + elapsedLunch));
             record.setLunchStartedAt(null);
             record.setSessionStartedAt(now);
             record.setLastActivityAt(now);
