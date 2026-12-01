@@ -1047,7 +1047,7 @@ public class AttendanceService {
     /**
      * Calculate and update salary records for employees based on attendance worked days and hours.
      */
-    private void calculateAndSavePayrollForAttendance(
+    private int calculateAndSavePayrollForAttendance(
             Set<Employee> employees,
             YearMonth month,
             String payMonth) {
@@ -1075,6 +1075,7 @@ public class AttendanceService {
         }
 
         List<PayrollRecord> payrollToSave = new ArrayList<>();
+        int savedEmployees = 0;
 
         for (Employee employee : employees) {
             LocalDate effectiveStart = employee.getJoiningDate() != null
@@ -1176,6 +1177,7 @@ public class AttendanceService {
             payroll.setOvertimeMinutes(overtimeMinutes);
 
             payrollToSave.add(payroll);
+            savedEmployees++;
             if (payrollToSave.size() >= BATCH_SIZE) {
                 payrollRepository.saveAll(payrollToSave);
                 payrollToSave.clear();
@@ -1186,7 +1188,8 @@ public class AttendanceService {
             payrollRepository.saveAll(payrollToSave);
             payrollToSave.clear();
         }
-        log.info("[AttendanceService] Calculated and saved payroll for employees for payMonth={}", payMonth);
+        log.info("[AttendanceService] Calculated and saved payroll for {} employee(s) for payMonth={}", savedEmployees, payMonth);
+        return savedEmployees;
     }
 
     @Transactional
@@ -1205,8 +1208,7 @@ public class AttendanceService {
                         || (employee.getCompany() != null
                         && company.equalsIgnoreCase(employee.getCompany().getCode())))
                 .toList();
-        calculateAndSavePayrollForAttendance(new HashSet<>(people), month, month.toString());
-        return people.size();
+        return calculateAndSavePayrollForAttendance(new HashSet<>(people), month, month.toString());
     }
 
     public byte[] sampleAttendanceWorkbook() {

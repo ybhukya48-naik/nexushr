@@ -303,8 +303,9 @@ public class PayrollController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("payMonth", payMonth);
         body.put("employees", employees);
-        body.put("message", "Payroll generated from recorded working hours for "
-                + employees + " employee(s). No spreadsheet was used.");
+        body.put("message", employees == 0
+                ? "No salary records were generated. Save an annual CTC for employees with attendance, then calculate again."
+                : "Salary records saved from recorded working hours for " + employees + " employee(s).");
         return body;
     }
 

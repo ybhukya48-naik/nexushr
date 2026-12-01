@@ -195,6 +195,21 @@ class AttendanceServiceTest {
     }
 
     @Test
+    void generatePayroll_reportsZeroWhenEmployeeHasNoSalary() {
+        employee.setBaseSalary(BigDecimal.ZERO);
+        employee.setAnnualCtc(null);
+        when(employeeRepository.findByActiveTrueAndLifecycleStatus(EmployeeLifecycleStatus.ACTIVE))
+                .thenReturn(List.of(employee));
+        when(payrollRepository.findByPayMonth("2026-07")).thenReturn(List.of());
+        when(attendanceRepository.findByAttendanceDateBetween(any(), any())).thenReturn(List.of(record));
+
+        int saved = attendanceService.generatePayrollFromAttendance("2026-07", "");
+
+        assertThat(saved).isZero();
+        verify(payrollRepository, never()).saveAll(anyList());
+    }
+
+    @Test
     void generatePayroll_creditsApprovedHalfDayCasualLeave() {
         employee.setAnnualCtc(new BigDecimal("288000"));
         LeaveRequest leave = new LeaveRequest();

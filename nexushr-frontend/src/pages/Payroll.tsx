@@ -626,6 +626,8 @@ export default function Payroll() {
             const earned = monthAmount * ratio;
             const incentiveAmount = Number(bonus) || 0;
             const deductionAmount = (Number(pf) || 0) + (Number(insurance) || 0) + (Number(professionalTax) || 0) + (Number(tds) || 0) + (Number(otherDeductions) || 0);
+            const totalEarnings = earned + incentiveAmount;
+            const netPay = totalEarnings - deductionAmount;
             const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : "₹0.00");
             return (
               <div className="pay-columns">
@@ -652,7 +654,7 @@ export default function Payroll() {
                     Incentives
                     <input min="0" type="number" step="0.01" value={bonus} onChange={(event) => setBonus(event.target.value)} placeholder="Extra, not part of the CTC" />
                   </label>
-                  <label>Total earnings<input readOnly value={shown(earned + incentiveAmount)} /></label>
+                  <label>Total earnings<input readOnly value={shown(totalEarnings)} /></label>
                 </section>
                 <section>
                   <h3>Deductions</h3>
@@ -662,6 +664,11 @@ export default function Payroll() {
                   <label>TDS<input min="0" type="number" step="0.01" value={tds} onChange={(event) => setTds(event.target.value)} placeholder="0" /></label>
                   <label>Other deduction<input min="0" type="number" step="0.01" value={otherDeductions} onChange={(event) => setOtherDeductions(event.target.value)} placeholder="0" /></label>
                   <label>Total deductions<input readOnly value={money(deductionAmount)} /></label>
+                  <label>
+                    Net salary after deductions
+                    <input readOnly value={shown(Math.max(0, netPay))} />
+                  </label>
+                  {netPay < 0 && <small role="alert">Deductions cannot exceed total earnings.</small>}
                 </section>
               </div>
             );
