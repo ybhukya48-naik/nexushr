@@ -570,6 +570,9 @@ export interface ManagerTeamReport {
       onLunch: boolean;
       workedMinutes: number;
       overtimeMinutes: number;
+      blueFlag: boolean;
+      yellowFlag: boolean;
+      redFlag: boolean;
     }[];
     leave: {
       startDate: string;

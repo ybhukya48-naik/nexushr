@@ -63,6 +63,7 @@ class ManagerTeamControllerTest {
         day.setManualLunch(true);
         day.setWorkMinutes(480);
         day.setOvertimeMinutes(60);
+        day.setYellowFlag(true);
         when(attendance.findByEmployee_IdAndAttendanceDateBetween(2L, LocalDate.of(2026, 1, 1),
                 LocalDate.of(2026, 1, 31))).thenReturn(List.of(day));
         LeaveRequest leave = new LeaveRequest();
@@ -80,6 +81,7 @@ class ManagerTeamControllerTest {
                 .andExpect(jsonPath("$.members[0].id").value(2))
                 .andExpect(jsonPath("$.members[0].workedMinutes").value(480))
                 .andExpect(jsonPath("$.members[0].overtimeMinutes").value(60))
+                .andExpect(jsonPath("$.members[0].attendance[0].yellowFlag").value(true))
                 .andExpect(jsonPath("$.members[0].payrollStatus").value("PAID"))
                 .andExpect(jsonPath("$.members[0].leave[0].status").value("PENDING"))
                 .andExpect(jsonPath("$.members[0].leave[0].reason").doesNotExist())

@@ -152,7 +152,7 @@ public class AttendanceRecord {
                 LocalDateTime end = now;
                 if (employee != null && !employee.isSiteVisitor()) {
                     LocalDateTime confirmed = AttendanceRules.inactivityMeasuredFrom(lastActivityAt, sessionStartedAt);
-                    if (confirmed != null && !now.isBefore(confirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
+                    if (confirmed != null && now.isAfter(confirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
                         end = confirmed;
                     }
                 }
@@ -166,7 +166,7 @@ public class AttendanceRecord {
                 if (confirmed == null) {
                     confirmed = checkInTime;
                 }
-                if (!now.isBefore(confirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
+                if (now.isAfter(confirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
                     end = confirmed;
                 }
             }

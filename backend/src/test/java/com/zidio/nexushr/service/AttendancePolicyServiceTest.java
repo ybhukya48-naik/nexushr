@@ -111,7 +111,9 @@ class AttendancePolicyServiceTest {
         assertThat(attendancePolicyService.closeIfHeartbeatExpired(record,
                 record.getLastActivityAt().plusMinutes(30).minusNanos(1))).isFalse();
         assertThat(attendancePolicyService.closeIfHeartbeatExpired(record,
-                record.getLastActivityAt().plusMinutes(30))).isTrue();
+                record.getLastActivityAt().plusMinutes(30))).isFalse();
+        assertThat(attendancePolicyService.closeIfHeartbeatExpired(record,
+                record.getLastActivityAt().plusMinutes(31))).isTrue();
         assertThat(record.getCheckOutTime()).isEqualTo(LocalDateTime.of(2026, 11, 25, 11, 0));
         assertThat(record.getWorkMinutes()).isEqualTo(120);
         assertThat(attendancePolicyService.closeIfHeartbeatExpired(record,

@@ -19,6 +19,7 @@ import {
   getHolidays,
   type PayrollRecord,
   getMyAttendanceStatus,
+  changeOwnPassword,
   completeOwnProfile,
   login as apiLogin,
   register as apiRegister,
@@ -221,9 +222,12 @@ function AppRoutes() {
   const [myPhoto, setMyPhoto] = useState("");
   const [bellOpen, setBellOpen] = useState(false);
   const [bellItems, setBellItems] = useState<NotificationResponse[]>([]);
-  const [accountStep, setAccountStep] = useState<"profile" | "done">(() =>
-    localStorage.getItem("nexushr_profile_needed") === "1" ? "profile" : "done"
-  );
+  const [accountStep, setAccountStep] = useState<"password" | "profile" | "done">(() => {
+    if (localStorage.getItem("nexushr_must_change_password") === "1") return "password";
+    return localStorage.getItem("nexushr_profile_needed") === "1" ? "profile" : "done";
+  });
+  const [nextPassword, setNextPassword] = useState("");
+  const [confirmNextPassword, setConfirmNextPassword] = useState("");
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
@@ -354,6 +358,31 @@ function AppRoutes() {
     navigate(door, { replace: true });
   }
 
+  async function saveNewPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAccountError("");
+    if (nextPassword.length < 8) {
+      setAccountError("Password must contain at least 8 characters.");
+      return;
+    }
+    if (nextPassword !== confirmNextPassword) {
+      setAccountError("Passwords do not match.");
+      return;
+    }
+    setAccountSaving(true);
+    try {
+      await changeOwnPassword(nextPassword);
+      localStorage.removeItem("nexushr_must_change_password");
+      setNextPassword("");
+      setConfirmNextPassword("");
+      setAccountStep(localStorage.getItem("nexushr_profile_needed") === "1" ? "profile" : "done");
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "Could not save the new password.");
+    } finally {
+      setAccountSaving(false);
+    }
+  }
+
   async function saveNewProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAccountError("");
@@ -394,29 +423,31 @@ function AppRoutes() {
     );
   }
 
-  if (accountStep === "profile") {
+  if (accountStep !== "done") {
     return (
       <div className="login-page">
-        <form className="login-card" onSubmit={saveNewProfile}>
+        <form className="login-card" onSubmit={accountStep === "password" ? saveNewPassword : saveNewProfile}>
           <div className="login-card-header">
-            <h2>Create your profile</h2>
-            <p>Your employee ID and designation are already saved. Add your name and phone before opening the dashboard.</p>
+            <h2>{accountStep === "password" ? "Set your new password" : "Create your profile"}</h2>
+            <p>{accountStep === "password"
+              ? "The temporary password was used only to sign in. Choose your own password before opening the dashboard."
+              : "Your employee ID and designation are already saved. Add your name and phone before opening the dashboard."}</p>
           </div>
           {accountError && <div role="alert" className="login-error">{accountError}</div>}
-          <label>
-            Full name
-            <input value={profileName} onChange={(event) => setProfileName(event.target.value)} />
-          </label>
-          <label>
-            Phone
-            <input value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} />
-          </label>
-          <label>
-            Email
-            <input type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} />
-          </label>
+          {accountStep === "password" ? (
+            <>
+              <label>New password<PasswordField value={nextPassword} autoComplete="new-password" onChange={setNextPassword} /></label>
+              <label>Confirm password<PasswordField value={confirmNextPassword} autoComplete="new-password" onChange={setConfirmNextPassword} /></label>
+            </>
+          ) : (
+            <>
+              <label>Full name<input value={profileName} onChange={(event) => setProfileName(event.target.value)} /></label>
+              <label>Phone<input value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} /></label>
+              <label>Email<input type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} /></label>
+            </>
+          )}
           <button className="primary-button" type="submit" disabled={accountSaving}>
-            {accountSaving ? "Saving..." : "Save profile"}
+            {accountSaving ? "Saving..." : accountStep === "password" ? "Set password" : "Save profile"}
           </button>
           <button className="quiet-button" type="button" onClick={handleLogout}>Logout</button>
         </form>
@@ -761,7 +792,11 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
     localStorage.removeItem("nexushr_dashboard_snapshot");
     const signedInRole = response.role.toUpperCase();
     beginWebsiteSession();
-    localStorage.removeItem("nexushr_must_change_password");
+    if (response.mustChangePassword && ["EMPLOYEE", "MANAGER"].includes(signedInRole)) {
+      localStorage.setItem("nexushr_must_change_password", "1");
+    } else {
+      localStorage.removeItem("nexushr_must_change_password");
+    }
     if (["EMPLOYEE", "HR", "MANAGER"].includes(signedInRole) && response.profileCompleted === false) {
       localStorage.setItem("nexushr_profile_needed", "1");
     } else {
@@ -1394,7 +1429,7 @@ function ManagerDashboard() {
                     <article key={member.id} className="panel">
                       <h4>{member.name} · {member.code}</h4>
                       {section === "team" && <p>{member.department} · {member.designation} · Today: {status} · Month work: {duration(member.workedMinutes)} · Extra: {duration(member.overtimeMinutes)}</p>}
-                      {section === "attendance" && (member.attendance.length === 0 ? <p>No attendance for this month.</p> : <ul>{member.attendance.map((day) => <li key={day.date}>{day.date} · {day.checkIn ? `In ${new Date(day.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : "No check-in"} · {day.checkOut ? `Out ${new Date(day.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : day.onLunch ? "On lunch" : "Open"} · Work {duration(day.workedMinutes)} · Extra {duration(day.overtimeMinutes)}</li>)}</ul>)}
+                      {section === "attendance" && (member.attendance.length === 0 ? <p>No attendance for this month.</p> : <ul>{member.attendance.map((day) => <li key={day.date}>{day.date} · {day.checkIn ? `In ${new Date(day.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : "No check-in"} · {day.checkOut ? `Out ${new Date(day.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : day.onLunch ? "On lunch" : "Open"} · Work {duration(day.workedMinutes)} · Extra {duration(day.overtimeMinutes)} · {[day.blueFlag && "Blue", day.yellowFlag && "Yellow", day.redFlag && "Red"].filter(Boolean).join(", ") || "No flags"}</li>)}</ul>)}
                       {section === "leave" && (member.leave.length === 0 ? <p>No leave in this month.</p> : <ul>{member.leave.map((leave, index) => <li key={`${leave.startDate}-${leave.endDate}-${index}`}>{leave.startDate} – {leave.endDate} · {leave.type || "Leave"}{leave.halfDay ? " · Half day" : ""} · {leave.status} (HR approval)</li>)}</ul>)}
                       {section === "payroll" && <p>Payroll status: {member.payrollStatus.replaceAll("_", " ")} · Work: {duration(member.workedMinutes)} · Extra: {duration(member.overtimeMinutes)}. Salary amounts are private.</p>}
                       {section === "reports" && <p>Recorded work: {duration(member.workedMinutes)} · Extra: {duration(member.overtimeMinutes)} · Attendance days: {member.attendance.filter((day) => day.checkIn).length} · Leave requests: {member.leave.length}</p>}

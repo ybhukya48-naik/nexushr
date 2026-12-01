@@ -534,7 +534,7 @@ class EmployeeServiceTest {
         employeeService.storeEmailedPassword(1L, "AbC1234567");
 
         assertThat(employee.getPassword()).isEqualTo("encoded-email-password");
-        assertThat(employee.isPasswordChangeRequired()).isFalse();
+        assertThat(employee.isPasswordChangeRequired()).isTrue();
     }
 
     @Test

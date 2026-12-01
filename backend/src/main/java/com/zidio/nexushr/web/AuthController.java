@@ -392,12 +392,12 @@ public class AuthController {
             String body = """
                     Your NexusHR password was reset.
 
-                    Sign in with %s and the password below. The site will then ask you to set a new password.
+                    Sign in with your saved employee email and the password below. The site will then ask you to set a new password.
 
                     Password: %s
 
                     Sign in: %s
-                    """.formatted(gorle ? "your employee code" : "your email", temporary, signInLink(employee.getRoleType(), gorle));
+                    """.formatted(temporary, signInLink(employee.getRoleType(), gorle));
             try {
                 String sent = resendEmailService.sendTextEmail(
                         employee.getEmail(),

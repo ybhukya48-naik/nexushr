@@ -46,7 +46,8 @@ public class ManagerTeamController {
     }
 
     public record Day(LocalDate date, LocalDateTime checkIn, LocalDateTime checkOut,
-                      boolean onLunch, int workedMinutes, int overtimeMinutes) {}
+                      boolean onLunch, int workedMinutes, int overtimeMinutes,
+                      boolean blueFlag, boolean yellowFlag, boolean redFlag) {}
     public record TeamLeave(LocalDate startDate, LocalDate endDate, String type, boolean halfDay, String status) {}
     public record Member(Long id, String code, String name, String department, String designation,
                          int workedMinutes, int overtimeMinutes, String payrollStatus,
@@ -97,7 +98,9 @@ public class ManagerTeamController {
     private static Day day(AttendanceRecord record, LocalDateTime now) {
         int overtime = record.getOvertimeMinutes() == null ? 0 : Math.max(0, record.getOvertimeMinutes());
         return new Day(record.getAttendanceDate(), record.getCheckInTime(), record.getCheckOutTime(),
-                record.getLunchStartedAt() != null, AttendanceRules.payrollMinutes(record, now), overtime);
+                record.getLunchStartedAt() != null, AttendanceRules.payrollMinutes(record, now), overtime,
+                Boolean.TRUE.equals(record.getBlueFlag()), Boolean.TRUE.equals(record.getYellowFlag()),
+                Boolean.TRUE.equals(record.getRedFlag()));
     }
 
     private static TeamLeave leave(LeaveRequest leave) {

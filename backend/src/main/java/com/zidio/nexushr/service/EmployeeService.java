@@ -475,7 +475,7 @@ public class EmployeeService {
                 .orElseThrow(() -> new IllegalArgumentException("No account uses this email"));
         requirePasswordMayChange(employee);
         employee.setPassword(passwordEncoder.encode(temporary));
-        employee.setPasswordChangeRequired(false);
+        employee.setPasswordChangeRequired(true);
         employeeRepository.save(employee);
     }
 
@@ -494,7 +494,7 @@ public class EmployeeService {
         requirePasswordMayChange(employee);
         String temporary = newSignInPassword();
         employee.setPassword(passwordEncoder.encode(temporary));
-        employee.setPasswordChangeRequired(false);
+        employee.setPasswordChangeRequired(true);
         employeeRepository.save(employee);
         return temporary;
     }

@@ -125,7 +125,7 @@ public class AttendancePolicyService {
         if (lastConfirmed == null) {
             lastConfirmed = record.getCheckInTime();
         }
-        if (now.isBefore(lastConfirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
+        if (!now.isAfter(lastConfirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
             return false;
         }
         closeAt(record, lastConfirmed, "Automatic check-out at the last heartbeat after 30 minutes without a heartbeat.");
