@@ -65,6 +65,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
   const [selfRecord, setSelfRecord] = useState<AttendanceRecord | null>(null);
+  const [selfHistory, setSelfHistory] = useState<AttendanceRecord[]>([]);
   const [punching, setPunching] = useState(false);
   const [selfReady, setSelfReady] = useState(false);
 
@@ -116,6 +117,7 @@ export default function AdminDashboard() {
       void getEmployeeAttendance(me.id).then((history) => {
         if (!active) return;
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        setSelfHistory(history);
         setSelfRecord(history.find((row) => row.attendanceDate?.slice(0, 10) === today) ?? null);
         setSelfReady(true);
       }).catch((err) => {
@@ -138,6 +140,9 @@ export default function AdminDashboard() {
     try {
       const saved = await (action === "in" ? officeCheckIn() : action === "out" ? checkOut() : action === "start" ? startLunch() : endLunch());
       setSelfRecord(saved);
+      if (me) {
+        setSelfHistory(await getEmployeeAttendance(me.id));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save attendance.");
     } finally {
@@ -158,6 +163,11 @@ export default function AdminDashboard() {
   const companyName = company === "GORLE" ? "Gorle Group" : "CYOND";
   const displayName = me?.fullName?.trim() || "Admin";
   const worked = clockedWorkMinutes(selfRecord ?? undefined, now);
+  const monthPrefix = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).format(now);
+  const monthHistory = selfHistory.filter((row) => String(row.attendanceDate).startsWith(monthPrefix));
+  const monthWorked = monthHistory.reduce((total, row) => total + clockedWorkMinutes(row, now), 0);
+  const monthExtra = monthHistory.reduce((total, row) => total + Math.max(0, clockedWorkMinutes(row, now) - 480), 0);
+  const historyWorked = selfHistory.reduce((total, row) => total + clockedWorkMinutes(row, now), 0);
   const lunch = (selfRecord?.breakMinutes ?? 0) + (selfRecord?.lunchStartedAt
     ? Math.max(0, Math.floor((now.getTime() - new Date(selfRecord.lunchStartedAt).getTime()) / 60000))
     : 0);
@@ -189,7 +199,8 @@ export default function AdminDashboard() {
       <section className="hr-card">
         <h3>My attendance</h3>
         <p>{!selfReady ? "Attendance loading or unavailable" : selfRecord?.lunchStartedAt ? "Lunch in progress" : selfRecord?.checkInTime && !selfRecord.checkOutTime ? "Checked in" : selfRecord?.checkOutTime ? "Checked out" : "Not checked in"}</p>
-        <p>Worked: {hours(worked)} · Lunch: {hours(lunch)} · Extra: {hours(Math.max(0, worked - 480))}</p>
+        <p>Today: {hours(worked)} · Lunch: {hours(lunch)} · Today extra: {hours(Math.max(0, worked - 480))}</p>
+        <p>This month: {hours(monthWorked)} · Extra: {hours(monthExtra)} · History: {hours(historyWorked)} across {selfHistory.length} days</p>
         <div className="attendance-actions">
           <button type="button" disabled={punching || !selfReady || !me || !isWindowsComputer() || Boolean(selfRecord?.checkInTime && !selfRecord.checkOutTime)} onClick={() => void punchSelf("in")}>Check in</button>
           <button type="button" disabled={punching || !selfReady || !me || !isWindowsComputer() || !selfRecord?.checkInTime || Boolean(selfRecord.checkOutTime || selfRecord.lunchStartedAt)} onClick={() => void punchSelf("out")}>Check out</button>

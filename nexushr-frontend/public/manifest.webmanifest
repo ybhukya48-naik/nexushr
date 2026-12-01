@@ -1,11 +1,11 @@
 {
-  "name": "NexusHR",
+  "name": "NexusHR — CYOND & Gorle Group",
   "short_name": "NexusHR",
-  "start_url": "/site",
+  "start_url": "/login",
   "display": "standalone",
   "background_color": "#0f2744",
   "theme_color": "#0f2744",
-  "description": "Site staff login, selfie check-in, and selfie check-out.",
+  "description": "CYOND and Gorle Group workforce management.",
   "icons": [
     { "src": "/favicon-32.png", "sizes": "32x32", "type": "image/png" },
     { "src": "/favicon-48.png", "sizes": "48x48", "type": "image/png" },

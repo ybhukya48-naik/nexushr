@@ -993,35 +993,34 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
             <div className="login-card-brand">
               <div className="login-brand-logos" onDragStart={(event) => event.preventDefault()}>
                 <div className="login-logo-slot">
-                  <img className="login-logo-cyond" src="/images/cyond-logo.png" alt="cyond" draggable={false} onDragStart={(event) => event.preventDefault()} />
+                  <img className="login-logo-cyond" src="/images/cyond-logo.png" alt="CYOND — The Building Doctor" draggable={false} onError={(event) => { event.currentTarget.src = "/images/cyond-logo.jpeg"; }} onDragStart={(event) => event.preventDefault()} />
                 </div>
                 <div className="login-logo-slot">
-                  <img className="login-logo-gorle" src="/images/gorle-group-emblem.png" alt="Gorle Group" draggable={false} onDragStart={(event) => event.preventDefault()} />
+                  <img className="login-logo-gorle" src="/images/gorle-group-emblem.png" alt="Gorle Group" draggable={false} onError={(event) => { event.currentTarget.src = "/images/gorle-group-logo.jpeg"; }} onDragStart={(event) => event.preventDefault()} />
                 </div>
               </div>
             </div>
 
             <div className="login-card-header">
 
-              <h2>
-                {passwordHelp === "change"
-                  ? <>Change <span className="login-title-rest">password</span></>
-                  : passwordHelp === "forgot"
-                    ? <>Forgot <span className="login-title-rest">password</span></>
-                    : creating
-                    ? <>Create <span className="login-title-rest">your profile</span></>
-                    : <>Welcome <span className="login-title-rest">back</span></>}
-              </h2>
-
-              <p>
-                {passwordHelp === "change"
-                  ? "Enter the email saved on your account, the password you use now, and your new password."
-                  : passwordHelp === "forgot"
-                  ? "Enter the email saved on your account. A temporary sign-in password is sent to that email."
-                  : creating
-                  ? "Use the email already saved on your employee record and choose your own password."
-                  : "Employees and managers sign in with email. HR and Super Admin may also use their assigned employee code."}
-              </p>
+              {(passwordHelp || creating) && (
+                <>
+                  <h2>
+                    {passwordHelp === "change"
+                      ? <>Change <span className="login-title-rest">password</span></>
+                      : passwordHelp === "forgot"
+                        ? <>Forgot <span className="login-title-rest">password</span></>
+                        : <>Create <span className="login-title-rest">your profile</span></>}
+                  </h2>
+                  <p>
+                    {passwordHelp === "change"
+                      ? "Enter your saved email and current password, then choose a new password."
+                      : passwordHelp === "forgot"
+                        ? "Enter your saved email. A temporary password will be sent to it."
+                        : "Use the email already saved on your employee record and choose your own password."}
+                  </p>
+                </>
+              )}
 
             </div>
 
@@ -1341,6 +1340,11 @@ function ManagerDashboard() {
   const worked = clockedWorkMinutes(today, clockNow);
   const activeLunch = today?.lunchStartedAt ? Math.max(0, Math.floor((clockNow.getTime() - new Date(today.lunchStartedAt).getTime()) / 60000)) : 0;
   const duration = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  const monthPrefix = todayKey().slice(0, 7);
+  const myMonthRecords = records.filter((record) => String(record.attendanceDate).startsWith(monthPrefix));
+  const myMonthWorked = myMonthRecords.reduce((sum, record) => sum + clockedWorkMinutes(record, clockNow), 0);
+  const myMonthExtra = myMonthRecords.reduce((sum, record) => sum + Math.max(0, clockedWorkMinutes(record, clockNow) - 480), 0);
+  const myHistoryWorked = records.reduce((sum, record) => sum + clockedWorkMinutes(record, clockNow), 0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(new Date()), 1000);
@@ -1388,7 +1392,8 @@ function ManagerDashboard() {
           <section className="panel">
             <h3>My attendance</h3>
             <p>{!today?.checkInTime ? "Not checked in" : today.lunchStartedAt ? "On lunch" : checkedIn ? "Checked in" : "Checked out"}</p>
-            <p>Worked: {duration(worked)} · Lunch: {duration((today?.breakMinutes ?? 0) + activeLunch)} · Remaining: {duration(Math.max(0, 480 - worked))} · Extra: {duration(Math.max(0, worked - 480))}</p>
+            <p>Today: {duration(worked)} · Lunch: {duration((today?.breakMinutes ?? 0) + activeLunch)} · Remaining: {duration(Math.max(0, 480 - worked))} · Today extra: {duration(Math.max(0, worked - 480))}</p>
+            <p>This month: {duration(myMonthWorked)} · Extra: {duration(myMonthExtra)} · History: {duration(myHistoryWorked)} across {records.length} days</p>
             <div className="attendance-actions">
               <button type="button" className="primary-button" disabled={busy || checkedIn || !employee} onClick={() => void punch("in")}>Check in</button>
               <button type="button" className="secondary-button" disabled={busy || !checkedIn || !employee || Boolean(today?.lunchStartedAt)} onClick={() => void punch("out")}>Check out</button>

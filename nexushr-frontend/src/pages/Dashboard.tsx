@@ -169,6 +169,7 @@ export default function Dashboard() {
   const company = getWorkspaceCompany() ?? "CYOND";
   const [me, setMe] = useState<EmployeeResponse | null>(null);
   const [selfRecord, setSelfRecord] = useState<AttendanceRecord | null>(null);
+  const [selfHistory, setSelfHistory] = useState<AttendanceRecord[]>([]);
   const [people, setPeople] = useState<EmployeeResponse[]>([]);
   const [todayRows, setTodayRows] = useState<AttendanceRecord[]>([]);
   const [week, setWeek] = useState<Array<{ label: string; present: number }>>([]);
@@ -204,6 +205,7 @@ export default function Dashboard() {
     if (!me) return;
     const refresh = () => {
       void getEmployeeAttendance(me.id).then((history) => {
+        setSelfHistory(history);
         setSelfRecord(history.find((row) => row.attendanceDate?.slice(0, 10) === todayIso()) ?? null);
       }).catch((err) => setPunchNote(err instanceof Error ? err.message : "Unable to refresh attendance."));
     };
@@ -434,6 +436,11 @@ export default function Dashboard() {
   const lunchStarted = selfOut ? new Date(String(myRecord?.lunchStartedAt)).getTime() : 0;
   const lunchSeconds = lunchStarted ? Math.max(0, Math.floor((clockNow.getTime() - lunchStarted) / 1000)) : 0;
   const workSeconds = dayCountedSeconds(myRecord, clockNow) + dayExtraSeconds(myRecord, clockNow);
+  const selfMonthPrefix = todayIso().slice(0, 7);
+  const selfMonthRows = selfHistory.filter((row) => String(row.attendanceDate).startsWith(selfMonthPrefix));
+  const selfMonthSeconds = selfMonthRows.reduce((sum, row) => sum + dayCountedSeconds(row, clockNow), 0);
+  const selfMonthExtraSeconds = selfMonthRows.reduce((sum, row) => sum + dayExtraSeconds(row, clockNow), 0);
+  const selfHistorySeconds = selfHistory.reduce((sum, row) => sum + dayCountedSeconds(row, clockNow), 0);
   const lunchPerson = people.find((person) => String(person.id) === lunchEmployeeId);
   async function openDay(date: string) {
     const day = date.slice(0, 10);
@@ -938,7 +945,8 @@ export default function Dashboard() {
           <strong>{formatTimer(selfOut ? lunchSeconds : workSeconds)}</strong>
           <em>{selfOut ? "Lunch is excluded from work time." : "1 flexible lunch hour"}</em>
         </div>
-        <p className="hr-empty">Worked: {formatTimer(workSeconds)} · Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)} · Extra: {formatTimer(Math.max(0, workSeconds - 8 * 3600))}</p>
+        <p className="hr-empty">Today: {formatTimer(workSeconds)} · Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)} · Today extra: {formatTimer(Math.max(0, workSeconds - 8 * 3600))}</p>
+        <p className="hr-empty">This month: {formatTimer(selfMonthSeconds)} · Extra: {formatTimer(selfMonthExtraSeconds)} · History: {formatTimer(selfHistorySeconds)} across {selfHistory.length} days</p>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>
             Check in
