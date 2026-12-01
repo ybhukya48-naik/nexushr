@@ -40,7 +40,7 @@ class FlywayUpgradeIT {
             Flyway flyway = Flyway.configure()
                     .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                     .load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
             flyway.validate();
             assertThat(flyway.migrate().migrationsExecuted).isZero();
 
@@ -57,6 +57,16 @@ class FlywayUpgradeIT {
                 assertThat(row.getInt("work_minutes")).isEqualTo(480);
                 assertThat(row.getBoolean("manual_lunch")).isFalse();
                 assertThat(row.getTimestamp("lunch_started_at")).isNull();
+            }
+            try (Connection connection = DriverManager.getConnection(
+                    postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+                 Statement statement = connection.createStatement();
+                 ResultSet manish = statement.executeQuery(
+                         "SELECT role_type, department, designation FROM employees WHERE employee_code = 'CY-HO-002'")) {
+                assertThat(manish.next()).isTrue();
+                assertThat(manish.getString("role_type")).isEqualTo("MANAGER");
+                assertThat(manish.getString("department")).isEqualTo("Operations");
+                assertThat(manish.getString("designation")).isEqualTo("Head of Operations");
             }
         }
     }
