@@ -29,7 +29,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -172,7 +171,7 @@ public class PayrollService {
         );
         CtcSalarySplit.Parts parts = CtcSalarySplit.split(
                 monthlyCtc,
-                hours.workedMinutes() + hours.paidLeaveMinutes(),
+                hours.payableWorkedMinutes() + hours.paidLeaveMinutes(),
                 hours.expectedWorkMinutes()
         );
         BigDecimal basicSalary = parts.basic();
@@ -475,13 +474,10 @@ public class PayrollService {
                 gorle,
                 holidays);
 
-        LocalDate attendanceStart = month.equals(YearMonth.from(LocalDate.now(ZoneId.of("Asia/Kolkata"))))
-                ? LocalDate.now(ZoneId.of("Asia/Kolkata")).minusDays(29)
-                : startDate;
         List<AttendanceRecord> records = attendanceRepository
                 .findByEmployee_IdAndAttendanceDateBetween(
                         employee.getId(),
-                        attendanceStart,
+                        startDate,
                         endDate
                 );
 
@@ -498,7 +494,7 @@ public class PayrollService {
                 .filter(java.util.Objects::nonNull)
                 .mapToInt(Integer::intValue)
                 .sum();
-        workedMinutes = Math.max(0, workedMinutes - deductedMinutes);
+        int payableWorkedMinutes = Math.max(0, workedMinutes - deductedMinutes);
 
         Integer todayWorkedMinutes = month.equals(YearMonth.from(now))
                 ? records.stream()
@@ -518,7 +514,7 @@ public class PayrollService {
                 leaveRequestRepository.findByEmployee_IdAndStatus(employee.getId(), LeaveStatus.APPROVED),
                 records, effectiveStart, endDate, gorle, holidays, now);
         int paidLeaveMinutes = casualLeave.creditedMinutes();
-        int shortfallMinutes = Math.max(0, expectedWorkMinutes - workedMinutes - paidLeaveMinutes);
+        int shortfallMinutes = Math.max(0, expectedWorkMinutes - payableWorkedMinutes - paidLeaveMinutes);
 
         if (expectedWorkMinutes <= 0) {
             return new PayrollAutoComponentsResponse(
@@ -529,6 +525,7 @@ public class PayrollService {
                     presentDays,
                     0,
                     workedMinutes,
+                    payableWorkedMinutes,
                     todayWorkedMinutes,
                     casualLeave.approvedMinutes(),
                     paidLeaveMinutes,
@@ -557,6 +554,7 @@ public class PayrollService {
                 presentDays,
                 expectedWorkMinutes,
                 workedMinutes,
+                payableWorkedMinutes,
                 todayWorkedMinutes,
                 casualLeave.approvedMinutes(),
                 paidLeaveMinutes,

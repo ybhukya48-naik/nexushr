@@ -96,14 +96,15 @@ class PayrollServiceTest {
 
         var current = payrollService.autoComponents(4L, YearMonth.from(today).toString());
         assertThat(current.todayWorkedMinutes()).isEqualTo(450);
-        assertThat(current.workedMinutes()).isEqualTo(450);
+        assertThat(current.workedMinutes()).isEqualTo(480);
+        assertThat(current.payableWorkedMinutes()).isEqualTo(450);
         assertThat(current.overtimeMinutes()).isEqualTo(60);
         assertThat(payrollService.autoComponents(4L, YearMonth.from(today).minusMonths(1).toString())
                 .todayWorkedMinutes()).isNull();
     }
 
     @Test
-    void currentMonthUsesTheLatestThirtyDaysOfRecordedWork() {
+    void currentMonthUsesOnlyThatCalendarMonthsRecordedWork() {
         LocalDate today = LocalDate.now(AttendanceService.COMPANY_ZONE);
         AttendanceRecord previous = new AttendanceRecord();
         previous.setAttendanceDate(today.minusDays(2));
@@ -121,7 +122,7 @@ class PayrollServiceTest {
         when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(
                 eq(4L), any(LocalDate.class), any(LocalDate.class)))
                 .thenAnswer(invocation -> {
-                    assertThat(invocation.getArgument(1, LocalDate.class)).isEqualTo(today.minusDays(29));
+                    assertThat(invocation.getArgument(1, LocalDate.class)).isEqualTo(today.withDayOfMonth(1));
                     return List.of(previous, current);
                 });
 

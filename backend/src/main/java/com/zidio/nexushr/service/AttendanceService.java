@@ -1054,14 +1054,10 @@ public class AttendanceService {
 
         LocalDate startDate = month.atDay(1);
         LocalDate endDate = month.atEndOfMonth();
-        LocalDate attendanceStart = month.equals(YearMonth.from(LocalDate.now(COMPANY_ZONE)))
-                ? LocalDate.now(COMPANY_ZONE).minusDays(29)
-                : startDate;
-
         List<com.zidio.nexushr.domain.CompanyHoliday> holidayRows = companyHolidayCalendar == null
                 ? List.of()
                 : companyHolidayCalendar.between(startDate, endDate);
-        List<AttendanceRecord> allMonthAttendance = attendanceRepository.findByAttendanceDateBetween(attendanceStart, endDate);
+        List<AttendanceRecord> allMonthAttendance = attendanceRepository.findByAttendanceDateBetween(startDate, endDate);
         Map<Long, List<AttendanceRecord>> attendanceByEmployee = allMonthAttendance.stream()
                 .filter(r -> r.getEmployee() != null && r.getEmployee().getId() != null)
                 .collect(Collectors.groupingBy(r -> r.getEmployee().getId()));
@@ -1102,7 +1098,7 @@ public class AttendanceService {
                     .filter(Objects::nonNull)
                     .mapToInt(Integer::intValue)
                     .sum();
-            workedMinutes = Math.max(0, workedMinutes - deductedMinutes);
+            int payableWorkedMinutes = Math.max(0, workedMinutes - deductedMinutes);
 
             int overtimeMinutes = records.stream()
                     .map(AttendanceRecord::getOvertimeMinutes)
@@ -1114,7 +1110,7 @@ public class AttendanceService {
                     leaveRequestRepository.findByEmployee_IdAndStatus(employee.getId(), LeaveStatus.APPROVED),
                     records, effectiveStart, endDate, gorle, holidays, now);
             int paidLeaveMinutes = casualLeave.creditedMinutes();
-            int shortfallMinutes = Math.max(0, expectedWorkMinutes - workedMinutes - paidLeaveMinutes);
+            int shortfallMinutes = Math.max(0, expectedWorkMinutes - payableWorkedMinutes - paidLeaveMinutes);
 
             PayrollRecord payroll = existingPayrollMap.get(employee.getId());
             if (payroll != null && payroll.getStatus() == PayrollStatus.PAID) {
@@ -1136,7 +1132,7 @@ public class AttendanceService {
                 continue;
             }
             BigDecimal monthlyCtc = yearlyCtc.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
-            CtcSalarySplit.Parts parts = CtcSalarySplit.split(monthlyCtc, workedMinutes + paidLeaveMinutes, expectedWorkMinutes);
+            CtcSalarySplit.Parts parts = CtcSalarySplit.split(monthlyCtc, payableWorkedMinutes + paidLeaveMinutes, expectedWorkMinutes);
 
             BigDecimal incentives = payroll.getBonus() == null ? BigDecimal.ZERO : payroll.getBonus();
             BigDecimal grossSalary = parts.earnings().add(incentives).setScale(2, RoundingMode.HALF_UP);

@@ -247,7 +247,7 @@ export default function Payroll() {
     setMessage("");
 
     try {
-      await createPayroll({
+      const saved = await createPayroll({
         employeeId: Number(selectedEmployee),
         payMonth,
         autoFromAttendance,
@@ -262,7 +262,11 @@ export default function Payroll() {
         otherDeductions: toOptionalNumber(otherDeductions),
       });
 
-      setMessage("Payroll generated successfully.");
+      setRecords((current) => [
+        saved,
+        ...current.filter((record) => !(record.employee.id === saved.employee.id && record.payMonth === saved.payMonth)),
+      ]);
+      setMessage("Salary record saved. Payslip is available below.");
 
       setCtc("");
       setHra("");
@@ -583,7 +587,7 @@ export default function Payroll() {
                       Attendance calculation for {autoComponents.employeeCode}
                     </strong>
                     <span>
-                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days in the latest 30-day working window. Total worked {hoursMinutes(autoComponents.workedMinutes)} of {hoursMinutes(autoComponents.expectedWorkMinutes)} scheduled; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
+                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)} of {hoursMinutes(autoComponents.expectedWorkMinutes)} scheduled; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
                       {ctc.trim() ? ` Yearly CTC ${money(Number(ctc))}. One month is ${money(Number(ctc) / 12)}.` : selectedEmployeeData?.annualCtc != null ? ` Stored yearly CTC ${money(selectedEmployeeData.annualCtc)}. One month is ${money(selectedEmployeeData.annualCtc / 12)}.` : selectedEmployeeData?.baseSalary ? ` Legacy monthly salary ${money(selectedEmployeeData.baseSalary)}.` : " Enter or save a yearly CTC before pay can be calculated."}
                     </span>
                     {autoComponents.todayWorkedMinutes != null && (() => {
@@ -621,7 +625,7 @@ export default function Payroll() {
                 ? selectedEmployeeData.annualCtc / 12
                 : selectedEmployeeData?.baseSalary || 0;
             const ratio = autoComponents && autoComponents.expectedWorkMinutes > 0
-              ? Math.min(1, Math.max(0, (autoComponents.workedMinutes + autoComponents.paidLeaveMinutes) / autoComponents.expectedWorkMinutes))
+              ? Math.min(1, Math.max(0, ((autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes) / autoComponents.expectedWorkMinutes))
               : 0;
             const earned = monthAmount * ratio;
             const incentiveAmount = Number(bonus) || 0;
