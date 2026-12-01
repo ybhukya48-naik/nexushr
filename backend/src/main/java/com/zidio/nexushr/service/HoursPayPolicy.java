@@ -14,6 +14,8 @@ public final class HoursPayPolicy {
 
     public static final int DAY_MINUTES = 9 * 60;
     public static final int PAID_WORK_MINUTES = AttendanceRules.WORK_MINUTES;
+    /** Standard salary-hour denominator: 26 working days x 9-hour presence. */
+    public static final int MONTHLY_SALARY_MINUTES = 26 * DAY_MINUTES;
 
     private HoursPayPolicy() {
     }

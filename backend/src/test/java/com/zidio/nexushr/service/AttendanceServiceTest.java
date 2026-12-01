@@ -188,7 +188,7 @@ class AttendanceServiceTest {
         attendanceService.generatePayrollFromAttendance("2026-07", "");
         assertThat(saved).hasSize(1);
         assertThat(saved.get(0).getCtc()).isEqualByComparingTo("1200000");
-        assertThat(saved.get(0).getEarnedGross()).isEqualByComparingTo("3703.70");
+        assertThat(saved.get(0).getEarnedGross()).isEqualByComparingTo("3418.80");
         assertThat(saved.get(0).getCasualLeave()).isEqualByComparingTo("0");
     }
 
@@ -257,7 +257,7 @@ class AttendanceServiceTest {
         attendanceService.generatePayrollFromAttendance("2026-07", "");
         assertThat(saved).hasSize(1);
         assertThat(saved.get(0).getWorkedMinutes()).isZero();
-        assertThat(saved.get(0).getEarnedGross()).isEqualByComparingTo("444.44");
+        assertThat(saved.get(0).getEarnedGross()).isEqualByComparingTo("410.26");
         assertThat(saved.get(0).getCasualLeave()).isEqualByComparingTo("0.5");
     }
 
@@ -277,7 +277,7 @@ class AttendanceServiceTest {
         attendanceService.generatePayrollFromAttendance("2026-07", "");
 
         assertThat(payroll.getCtc()).isEqualByComparingTo("1200000");
-        assertThat(payroll.getEarnedGross()).isEqualByComparingTo("3703.70");
+        assertThat(payroll.getEarnedGross()).isEqualByComparingTo("3418.80");
         verify(payrollRepository).saveAll(anyList());
 
         reset(payrollRepository);

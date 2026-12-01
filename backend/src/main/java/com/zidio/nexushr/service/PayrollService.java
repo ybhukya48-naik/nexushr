@@ -468,11 +468,7 @@ public class PayrollService {
                 endDate,
                 gorle,
                 holidays) / HoursPayPolicy.DAY_MINUTES;
-        int expectedWorkMinutes = HoursPayPolicy.expectedPaidMinutes(
-                effectiveStart,
-                endDate,
-                gorle,
-                holidays);
+        int expectedWorkMinutes = HoursPayPolicy.MONTHLY_SALARY_MINUTES;
 
         List<AttendanceRecord> records = attendanceRepository
                 .findByEmployee_IdAndAttendanceDateBetween(

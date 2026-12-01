@@ -1085,8 +1085,7 @@ public class AttendanceService {
             Set<LocalDate> holidays = companyHolidayCalendar == null
                     ? Set.of()
                     : companyHolidayCalendar.forCompany(holidayRows, companyCode);
-            int expectedWorkMinutes = HoursPayPolicy.expectedPaidMinutes(
-                    effectiveStart, endDate, gorle, holidays);
+            int expectedWorkMinutes = HoursPayPolicy.MONTHLY_SALARY_MINUTES;
 
             List<AttendanceRecord> records = attendanceByEmployee.getOrDefault(employee.getId(), List.of());
 

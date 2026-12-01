@@ -590,7 +590,7 @@ export default function Payroll() {
                       Attendance calculation for {autoComponents.employeeCode}
                     </strong>
                     <span>
-                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)} of {hoursMinutes(autoComponents.expectedWorkMinutes)} scheduled; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
+                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)}; standard salary divisor {hoursMinutes(autoComponents.expectedWorkMinutes)}; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
                       {ctc.trim() ? ` Yearly CTC ${money(Number(ctc))}. One month is ${money(Number(ctc) / 12)}.` : selectedEmployeeData?.annualCtc != null ? ` Stored yearly CTC ${money(selectedEmployeeData.annualCtc)}. One month is ${money(selectedEmployeeData.annualCtc / 12)}.` : selectedEmployeeData?.baseSalary ? ` Legacy monthly salary ${money(selectedEmployeeData.baseSalary)}.` : " Enter or save a yearly CTC before pay can be calculated."}
                     </span>
                     <span>
@@ -638,7 +638,7 @@ export default function Payroll() {
                     <input readOnly value={shown(monthAmount)} />
                   </label>
                   <small>
-                    Formula: monthly CTC {money(monthAmount)} × eligible month hours {hoursMinutes(eligibleMinutes)} ÷ scheduled hours {hoursMinutes(autoComponents?.expectedWorkMinutes ?? 0)}.
+                    Hourly rate: {money(monthAmount)} ÷ 234h = {money(monthAmount / 234)}. Formula: {hoursMinutes(eligibleMinutes)} × {money(monthAmount / 234)} = {money(monthAmount * eligibleMinutes / (234 * 60))} before deductions.
                   </small>
                 </section>
                 <section>
