@@ -1054,11 +1054,14 @@ public class AttendanceService {
 
         LocalDate startDate = month.atDay(1);
         LocalDate endDate = month.atEndOfMonth();
+        LocalDate attendanceStart = month.equals(YearMonth.from(LocalDate.now(COMPANY_ZONE)))
+                ? LocalDate.now(COMPANY_ZONE).minusDays(29)
+                : startDate;
 
         List<com.zidio.nexushr.domain.CompanyHoliday> holidayRows = companyHolidayCalendar == null
                 ? List.of()
                 : companyHolidayCalendar.between(startDate, endDate);
-        List<AttendanceRecord> allMonthAttendance = attendanceRepository.findByAttendanceDateBetween(startDate, endDate);
+        List<AttendanceRecord> allMonthAttendance = attendanceRepository.findByAttendanceDateBetween(attendanceStart, endDate);
         Map<Long, List<AttendanceRecord>> attendanceByEmployee = allMonthAttendance.stream()
                 .filter(r -> r.getEmployee() != null && r.getEmployee().getId() != null)
                 .collect(Collectors.groupingBy(r -> r.getEmployee().getId()));
@@ -1127,6 +1130,10 @@ public class AttendanceService {
             BigDecimal yearlyCtc = payroll.getCtc() != null && payroll.getCtc().signum() > 0
                     ? payroll.getCtc()
                     : EmployeeCtc.yearly(employee);
+            if (yearlyCtc.signum() <= 0) {
+                log.warn("Skipping payroll for {} because no annual CTC or legacy salary is saved", employee.getEmployeeCode());
+                continue;
+            }
             BigDecimal monthlyCtc = yearlyCtc.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
             CtcSalarySplit.Parts parts = CtcSalarySplit.split(monthlyCtc, workedMinutes + paidLeaveMinutes, expectedWorkMinutes);
 

@@ -27,6 +27,11 @@ function money(value: number) {
   })}`;
 }
 
+function hoursMinutes(minutes: number) {
+  const safe = Math.max(0, Math.round(minutes));
+  return `${Math.floor(safe / 60)}h ${safe % 60}m`;
+}
+
 function currentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
@@ -270,6 +275,7 @@ export default function Payroll() {
       setOtherDeductions("");
 
       await loadData();
+      document.getElementById("payroll-records")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       setError(
         err instanceof Error
@@ -577,7 +583,7 @@ export default function Payroll() {
                       Attendance calculation for {autoComponents.employeeCode}
                     </strong>
                     <span>
-                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Worked {(autoComponents.workedMinutes / 60).toFixed(1)}h of {(autoComponents.expectedWorkMinutes / 60).toFixed(1)}h; approved paid casual leave {(autoComponents.paidLeaveMinutes / 60).toFixed(1)}h.
+                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days in the latest 30-day working window. Total worked {hoursMinutes(autoComponents.workedMinutes)} of {hoursMinutes(autoComponents.expectedWorkMinutes)} scheduled; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
                       {ctc.trim() ? ` Yearly CTC ${money(Number(ctc))}. One month is ${money(Number(ctc) / 12)}.` : selectedEmployeeData?.annualCtc != null ? ` Stored yearly CTC ${money(selectedEmployeeData.annualCtc)}. One month is ${money(selectedEmployeeData.annualCtc / 12)}.` : selectedEmployeeData?.baseSalary ? ` Legacy monthly salary ${money(selectedEmployeeData.baseSalary)}.` : " Enter or save a yearly CTC before pay can be calculated."}
                     </span>
                     {autoComponents.todayWorkedMinutes != null && (() => {
@@ -590,7 +596,7 @@ export default function Payroll() {
                       const minutes = autoComponents.todayWorkedMinutes;
                       return (
                         <span>
-                          Today: {Math.floor(minutes / 60)}h {minutes % 60}m payroll-eligible work
+                          Today: {hoursMinutes(minutes)} payroll-eligible work
                           {monthly != null && monthly > 0 && autoComponents.expectedWorkMinutes > 0
                             ? ` · Estimated gross for today's work: ${money(monthly * minutes / autoComponents.expectedWorkMinutes)} (${money(monthly)} monthly CTC ÷ ${(autoComponents.expectedWorkMinutes / 60).toFixed(1)} scheduled hours).`
                             : " · Set a CTC and scheduled hours to estimate today's earnings."}
@@ -764,10 +770,10 @@ export default function Payroll() {
                       <td>
                         {record.workedMinutes == null
                           ? "—"
-                          : `${(record.workedMinutes / 60).toFixed(1)}h / ${record.expectedWorkMinutes == null ? "—" : `${(record.expectedWorkMinutes / 60).toFixed(1)}h`}`}
+                          : `${hoursMinutes(record.workedMinutes)} / ${record.expectedWorkMinutes == null ? "—" : hoursMinutes(record.expectedWorkMinutes)}`}
                       </td>
                     )}
-                    {isManagementRole && <td>{record.overtimeMinutes == null ? "—" : `${(record.overtimeMinutes / 60).toFixed(1)}h (unpaid)`}</td>}
+                    {isManagementRole && <td>{record.overtimeMinutes == null ? "—" : `${hoursMinutes(record.overtimeMinutes)} (unpaid)`}</td>}
 
                     <td>{money(record.grossSalary)}</td>
                     {isManagementRole && <td>{record.ctc ? `${money(record.ctc)} / ${money(record.ctc / 12)}` : "—"}</td>}

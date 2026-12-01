@@ -233,13 +233,7 @@ function AppRoutes() {
   useEffect(() => {
     const watch = window.setInterval(() => {
       if (!websiteSessionActive()) {
-        const door = role === "MANAGER"
-          ? "/manager-login"
-          : role === "EMPLOYEE"
-            ? "/employee-login"
-            : role === "ADMIN" || role === "SUPER_ADMIN"
-              ? "/admin-login"
-              : "/login";
+        const door = "/login";
         navigate(door, { replace: true });
       }
     }, 15000);
@@ -353,14 +347,7 @@ function AppRoutes() {
 
   function handleLogout() {
     // Logging out only clears this browser session. It does not delete attendance.
-    const signedInRole = (localStorage.getItem("nexushr_role") || "").toUpperCase();
-    const door = signedInRole === "MANAGER"
-      ? "/manager-login"
-      : signedInRole === "EMPLOYEE"
-        ? "/employee-login"
-        : signedInRole === "ADMIN" || signedInRole === "SUPER_ADMIN"
-          ? "/admin-login"
-          : "/login";
+    const door = "/login";
     void fetch(`${API_BASE}/auth/logout`, { method: "POST" }).catch(() => undefined);
     clearWebsiteSession();
     clearWorkspaceCompany();
@@ -773,24 +760,6 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
     localStorage.setItem("nexushr_role", response.role);
     localStorage.removeItem("nexushr_dashboard_snapshot");
     const signedInRole = response.role.toUpperCase();
-    const allowed = kind === "employee"
-      ? signedInRole === "EMPLOYEE"
-      : kind === "manager"
-        ? signedInRole === "MANAGER"
-        : kind === "admin"
-          ? signedInRole === "ADMIN" || signedInRole === "SUPER_ADMIN"
-          : signedInRole === "HR";
-    if (!allowed) {
-      clearWebsiteSession();
-      setError(signedInRole === "EMPLOYEE"
-        ? "Use Employee login for this email."
-        : signedInRole === "MANAGER"
-          ? "Use Manager login for this email."
-          : signedInRole === "ADMIN" || signedInRole === "SUPER_ADMIN"
-            ? "Use Admin login for this email."
-            : "Use HR login for this email.");
-      return;
-    }
     beginWebsiteSession();
     localStorage.removeItem("nexushr_must_change_password");
     if (["EMPLOYEE", "HR", "MANAGER"].includes(signedInRole) && response.profileCompleted === false) {
@@ -1005,28 +974,18 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                   : passwordHelp === "forgot"
                     ? <>Forgot <span className="login-title-rest">password</span></>
                     : creating
-                      ? <>Create <span className="login-title-rest">your profile</span></>
-                      : kind === "employee"
-                        ? <>Employee <span className="login-title-rest">sign in</span></>
-                        : kind === "manager"
-                          ? <>Manager <span className="login-title-rest">sign in</span></>
-                          : kind === "admin"
-                            ? <>Admin <span className="login-title-rest">sign in</span></>
-                            : <>HR <span className="login-title-rest">sign in</span></>}
+                    ? <>Create <span className="login-title-rest">your profile</span></>
+                    : <>Welcome <span className="login-title-rest">back</span></>}
               </h2>
 
               <p>
                 {passwordHelp === "change"
-                  ? "cyond uses the email. Gorle Group uses the employee code. Enter the password you use now, then choose a new one."
+                  ? "Enter the email saved on your account, the password you use now, and your new password."
                   : passwordHelp === "forgot"
-                  ? "cyond enters the email. Gorle Group enters the employee code. The new password is sent to the account email."
+                  ? "Enter the email saved on your account. A temporary sign-in password is sent to that email."
                   : creating
-                  ? "Use your own email and password. cyond signs in with that email. Gorle Group signs in with the employee code."
-                  : kind === "manager"
-                  ? "A cyond manager signs in with their own email and password. A Gorle manager signs in with the employee code and password."
-                  : kind === "admin"
-                  ? "Example: employee code 310310 opens the admin panel. Use Entity for the Gorle admin panel or the CYOND admin panel."
-                  : "Sign in with the email or employee code assigned to your account."}
+                  ? "Use the email already saved on your employee record and choose your own password."
+                  : "Employees and managers sign in with email. HR and Super Admin may also use their assigned employee code."}
               </p>
 
             </div>
@@ -1073,13 +1032,13 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
               )}
 
               <label>
-                <span>{kind === "employee" || kind === "manager" || passwordHelp === "forgot" ? "Email" : "Email or employee code"}</span>
+                <span>{passwordHelp === "forgot" ? "Email" : "Email or employee code"}</span>
                 <div className="login-input-wrap">
                   <input
-                    type={kind === "employee" || kind === "manager" || passwordHelp === "forgot" ? "email" : "text"}
+                    type={passwordHelp === "forgot" ? "email" : "text"}
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
-                    placeholder={kind === "employee" || kind === "manager" || passwordHelp === "forgot" ? "Your employee email" : "name@company.com or employee code"}
+                    placeholder={passwordHelp === "forgot" ? "Your employee email" : "name@company.com or assigned code"}
                     autoComplete="username"
                     required
                   />
@@ -1099,7 +1058,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                   </div>
                 </label>
               )}
-              {!creating && passwordHelp === null && (kind === "employee" || kind === "manager") && (
+              {!creating && passwordHelp === null && (
                 <div className="password-help-links">
                   <button className="login-help-button" type="button" onClick={() => { setPasswordHelp("change"); setError(""); setNotice(""); }}>Change password</button>
                   <button className="login-help-button" type="button" onClick={() => { setPasswordHelp("forgot"); setError(""); setNotice(""); }}>Forgot password</button>
@@ -1162,10 +1121,6 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                 <p className="login-notice">
                   Use the email address assigned to your account, or your employee code.
                 </p>
-              ) : employee || kind === "manager" ? (
-                <p className="login-notice">
-                  Sign in with your saved employee email and password.
-                </p>
               ) : null}
 
             </div>
@@ -1207,20 +1162,6 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                   {passwordHelp || creating ? "Back to sign in" : "Create your profile"}
                 </button>
               </div>
-            )}
-
-            {kind !== "admin" && (
-            <div className="login-doors">
-              <button className={kind === "hr" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/login")}>
-                HR login
-              </button>
-              <button className={kind === "employee" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/employee-login")}>
-                Employee login
-              </button>
-              <button className={kind === "manager" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/manager-login")}>
-                Manager login
-              </button>
-            </div>
             )}
 
           </form>
@@ -2218,17 +2159,17 @@ export default function App() {
 
         <Route
           path="/employee-login"
-          element={<PageGuard><Login kind="employee" /></PageGuard>}
+          element={<Navigate to="/login" replace />}
         />
 
         <Route
           path="/manager-login"
-          element={<PageGuard><Login kind="manager" /></PageGuard>}
+          element={<Navigate to="/login" replace />}
         />
 
         <Route
           path="/admin-login"
-          element={<PageGuard><Login kind="admin" /></PageGuard>}
+          element={<Navigate to="/login" replace />}
         />
 
         <Route

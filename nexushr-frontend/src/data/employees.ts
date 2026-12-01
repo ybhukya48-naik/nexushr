@@ -171,7 +171,7 @@ export const employees: Employee[] = [
     status: "Active",
     joiningDate: "2024-07-22",
     location: "Chennai",
-    salary: 700000,
+    salary: 0,
     avatarInitials: "AD",
   },
   {

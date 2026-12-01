@@ -29,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -136,18 +137,20 @@ public class PayrollService {
             );
         }
 
+        PayrollRecord existing = null;
         if (payrollRepository.existsByEmployee_IdAndPayMonth(
                 employee.getId(),
                 request.getPayMonth()
         )) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Payroll already exists for employee "
-                            + employee.getId()
-                            + " and month "
-                            + request.getPayMonth()
-            );
+            existing = payrollRepository.findByEmployee_IdAndPayMonth(
+                    employee.getId(), request.getPayMonth()).orElse(null);
+            if (existing != null && existing.getStatus() == PayrollStatus.PAID) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Paid payroll cannot be changed for employee " + employee.getId()
+                                + " and month " + request.getPayMonth()
+                );
+            }
         }
 
         BigDecimal monthlyCtc = requestedCtc.compareTo(ZERO) > 0
@@ -210,7 +213,7 @@ public class PayrollService {
             );
         }
 
-        PayrollRecord payrollRecord = new PayrollRecord();
+        PayrollRecord payrollRecord = existing == null ? new PayrollRecord() : existing;
 
         payrollRecord.setEmployee(employee);
         payrollRecord.setPayMonth(request.getPayMonth());
@@ -472,10 +475,13 @@ public class PayrollService {
                 gorle,
                 holidays);
 
+        LocalDate attendanceStart = month.equals(YearMonth.from(LocalDate.now(ZoneId.of("Asia/Kolkata"))))
+                ? LocalDate.now(ZoneId.of("Asia/Kolkata")).minusDays(29)
+                : startDate;
         List<AttendanceRecord> records = attendanceRepository
                 .findByEmployee_IdAndAttendanceDateBetween(
                         employee.getId(),
-                        startDate,
+                        attendanceStart,
                         endDate
                 );
 

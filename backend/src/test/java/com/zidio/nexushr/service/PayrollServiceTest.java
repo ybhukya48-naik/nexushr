@@ -103,6 +103,34 @@ class PayrollServiceTest {
     }
 
     @Test
+    void currentMonthUsesTheLatestThirtyDaysOfRecordedWork() {
+        LocalDate today = LocalDate.now(AttendanceService.COMPANY_ZONE);
+        AttendanceRecord previous = new AttendanceRecord();
+        previous.setAttendanceDate(today.minusDays(2));
+        previous.setCheckInTime(today.minusDays(2).atTime(9, 0));
+        previous.setCheckOutTime(today.minusDays(2).atTime(17, 0));
+        previous.setManualLunch(true);
+        previous.setWorkMinutes(480);
+        AttendanceRecord current = new AttendanceRecord();
+        current.setAttendanceDate(today);
+        current.setCheckInTime(today.atTime(9, 0));
+        current.setCheckOutTime(today.atTime(17, 0));
+        current.setManualLunch(true);
+        current.setWorkMinutes(480);
+        when(employeeRepository.findById(4L)).thenReturn(Optional.of(employee));
+        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(
+                eq(4L), any(LocalDate.class), any(LocalDate.class)))
+                .thenAnswer(invocation -> {
+                    assertThat(invocation.getArgument(1, LocalDate.class)).isEqualTo(today.minusDays(29));
+                    return List.of(previous, current);
+                });
+
+        var result = payrollService.autoComponents(4L, YearMonth.from(today).toString());
+
+        assertThat(result.workedMinutes()).isEqualTo(960);
+    }
+
+    @Test
     void create_creditsApprovedHalfDayCasualLeave() {
         employee.setAnnualCtc(new BigDecimal("288000"));
         PayrollRequest request = new PayrollRequest();
@@ -348,26 +376,50 @@ class PayrollServiceTest {
     }
 
     @Test
-    void create_rejectsDuplicatePayroll() {
-
+    void create_recalculatesExistingGeneratedPayroll() {
+        employee.setAnnualCtc(new BigDecimal("600000"));
         PayrollRequest request = new PayrollRequest();
         request.setEmployeeId(4L);
         request.setPayMonth("2026-09");
+        PayrollRecord existing = new PayrollRecord();
+        existing.setEmployee(employee);
+        existing.setPayMonth("2026-09");
+        existing.setStatus(PayrollStatus.GENERATED);
+        AttendanceRecord attendance = new AttendanceRecord();
+        attendance.setAttendanceDate(LocalDate.of(2026, 9, 1));
+        attendance.setCheckInTime(LocalDateTime.of(2026, 9, 1, 9, 0));
+        attendance.setCheckOutTime(LocalDateTime.of(2026, 9, 1, 17, 0));
+        attendance.setWorkMinutes(480);
+        when(employeeRepository.findById(4L)).thenReturn(Optional.of(employee));
+        when(payrollRepository.existsByEmployee_IdAndPayMonth(4L, "2026-09")).thenReturn(true);
+        when(payrollRepository.findByEmployee_IdAndPayMonth(4L, "2026-09")).thenReturn(Optional.of(existing));
+        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(
+                eq(4L), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(attendance));
+        when(payrollRepository.save(existing)).thenReturn(existing);
 
-        when(employeeRepository.findById(4L))
-                .thenReturn(Optional.of(employee));
+        PayrollRecord result = payrollService.create(request);
 
-        when(payrollRepository.existsByEmployee_IdAndPayMonth(
-                4L,
-                "2026-09"
-        )).thenReturn(true);
+        assertThat(result).isSameAs(existing);
+        assertThat(result.getCtc()).isEqualByComparingTo("600000");
+        assertThat(result.getWorkedMinutes()).isEqualTo(480);
+        verify(payrollRepository).save(existing);
+    }
+
+    @Test
+    void create_rejectsChangesToPaidPayroll() {
+        PayrollRequest request = new PayrollRequest();
+        request.setEmployeeId(4L);
+        request.setPayMonth("2026-09");
+        PayrollRecord paid = new PayrollRecord();
+        paid.setStatus(PayrollStatus.PAID);
+        when(employeeRepository.findById(4L)).thenReturn(Optional.of(employee));
+        when(payrollRepository.existsByEmployee_IdAndPayMonth(4L, "2026-09")).thenReturn(true);
+        when(payrollRepository.findByEmployee_IdAndPayMonth(4L, "2026-09")).thenReturn(Optional.of(paid));
 
         assertThatThrownBy(() -> payrollService.create(request))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Payroll already exists");
-
-        verify(payrollRepository, never())
-                .save(any(PayrollRecord.class));
+                .hasMessageContaining("Paid payroll cannot be changed");
+        verify(payrollRepository, never()).save(any(PayrollRecord.class));
     }
 
     @Test
