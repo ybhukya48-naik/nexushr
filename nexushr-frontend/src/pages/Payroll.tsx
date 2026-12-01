@@ -593,26 +593,11 @@ export default function Payroll() {
                       {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)} of {hoursMinutes(autoComponents.expectedWorkMinutes)} scheduled; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
                       {ctc.trim() ? ` Yearly CTC ${money(Number(ctc))}. One month is ${money(Number(ctc) / 12)}.` : selectedEmployeeData?.annualCtc != null ? ` Stored yearly CTC ${money(selectedEmployeeData.annualCtc)}. One month is ${money(selectedEmployeeData.annualCtc / 12)}.` : selectedEmployeeData?.baseSalary ? ` Legacy monthly salary ${money(selectedEmployeeData.baseSalary)}.` : " Enter or save a yearly CTC before pay can be calculated."}
                     </span>
-                    {autoComponents.todayWorkedMinutes != null && (() => {
-                      const override = Number(ctc);
-                      const annual = ctc.trim() && Number.isFinite(override) && override > 0
-                        ? override : selectedEmployeeData?.annualCtc;
-                      const monthly = annual != null
-                        ? Math.round((annual / 12) * 100) / 100
-                        : selectedEmployeeData?.baseSalary;
-                      const minutes = autoComponents.todayWorkedMinutes;
-                      return (
-                        <span>
-                          Today: {hoursMinutes(minutes)} payroll-eligible work
-                          {monthly != null && monthly > 0 && autoComponents.expectedWorkMinutes > 0
-                            ? ` · Estimated gross for today's work: ${money(monthly * minutes / autoComponents.expectedWorkMinutes)} (${money(monthly)} monthly CTC ÷ ${(autoComponents.expectedWorkMinutes / 60).toFixed(1)} scheduled hours).`
-                            : " · Set a CTC and scheduled hours to estimate today's earnings."}
-                          {" "}Before deductions and incentives; monthly cap, paid leave and rounding may affect final pay.
-                        </span>
-                      );
-                    })()}
                     <span>
-                      Overtime {(autoComponents.overtimeMinutes / 60).toFixed(1)}h is shown separately and is not added to CTC earnings.
+                      Monthly salary is calculated from the total eligible working hours for this entire month. Daily punches are combined; one day is never calculated or saved separately.
+                    </span>
+                    <span>
+                      Overtime {hoursMinutes(autoComponents.overtimeMinutes)} is shown separately and is not added to CTC earnings.
                     </span>
                   </div>
                 )}
@@ -635,6 +620,9 @@ export default function Payroll() {
             const deductionAmount = (Number(pf) || 0) + (Number(insurance) || 0) + (Number(professionalTax) || 0) + (Number(tds) || 0) + (Number(otherDeductions) || 0);
             const totalEarnings = earned + incentiveAmount;
             const netPay = totalEarnings - deductionAmount;
+            const eligibleMinutes = autoComponents
+              ? (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes
+              : 0;
             const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : "₹0.00");
             return (
               <div className="pay-columns">
@@ -649,6 +637,9 @@ export default function Payroll() {
                     One month
                     <input readOnly value={shown(monthAmount)} />
                   </label>
+                  <small>
+                    Formula: monthly CTC {money(monthAmount)} × eligible month hours {hoursMinutes(eligibleMinutes)} ÷ scheduled hours {hoursMinutes(autoComponents?.expectedWorkMinutes ?? 0)}.
+                  </small>
                 </section>
                 <section>
                   <h3>Earnings</h3>
@@ -684,7 +675,7 @@ export default function Payroll() {
           <button
             type="submit"
             className="primary-action"
-            disabled={saving || payrollEmployees.length === 0}
+            disabled={saving || payrollEmployees.length === 0 || !selectedEmployee || !autoComponents || (autoComponents.expectedWorkMinutes > 0 && (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes <= 0)}
           >
             {saving ? "Saving..." : "Save this salary record"}
           </button>

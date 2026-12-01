@@ -104,6 +104,39 @@ class PayrollServiceTest {
     }
 
     @Test
+    void multipleDaysUseOneMonthlyHoursTotal() {
+        employee.setAnnualCtc(new BigDecimal("600000"));
+        AttendanceRecord first = new AttendanceRecord();
+        first.setAttendanceDate(LocalDate.of(2026, 11, 1));
+        first.setCheckInTime(LocalDateTime.of(2026, 11, 1, 9, 0));
+        first.setCheckOutTime(LocalDateTime.of(2026, 11, 1, 17, 0));
+        first.setManualLunch(true);
+        first.setWorkMinutes(480);
+        AttendanceRecord second = new AttendanceRecord();
+        second.setAttendanceDate(LocalDate.of(2026, 11, 2));
+        second.setCheckInTime(LocalDateTime.of(2026, 11, 2, 9, 0));
+        second.setCheckOutTime(LocalDateTime.of(2026, 11, 2, 13, 0));
+        second.setManualLunch(true);
+        second.setWorkMinutes(240);
+        PayrollRequest request = new PayrollRequest();
+        request.setEmployeeId(4L);
+        request.setPayMonth("2026-11");
+        request.setPf(new BigDecimal("100"));
+        when(employeeRepository.findById(4L)).thenReturn(Optional.of(employee));
+        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(4L, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(List.of(first, second));
+        when(payrollRepository.save(any(PayrollRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PayrollRecord result = payrollService.create(request);
+
+        assertThat(result.getWorkedMinutes()).isEqualTo(720);
+        assertThat(result.getEarnedGross()).isEqualByComparingTo("3000.00");
+        assertThat(result.getGrossSalary()).isEqualByComparingTo("3000.00");
+        assertThat(result.getDeductions()).isEqualByComparingTo("100.00");
+        assertThat(result.getNetSalary()).isEqualByComparingTo("2900.00");
+    }
+
+    @Test
     void currentMonthUsesOnlyThatCalendarMonthsRecordedWork() {
         LocalDate today = LocalDate.now(AttendanceService.COMPANY_ZONE);
         AttendanceRecord previous = new AttendanceRecord();

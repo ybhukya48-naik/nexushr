@@ -245,6 +245,7 @@ public class PayrollController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN')")
     public PayrollResponse create(
             @RequestBody PayrollRequest request,
             Authentication authentication) {
