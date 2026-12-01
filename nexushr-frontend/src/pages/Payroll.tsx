@@ -266,7 +266,8 @@ export default function Payroll() {
         saved,
         ...current.filter((record) => !(record.employee.id === saved.employee.id && record.payMonth === saved.payMonth)),
       ]);
-      setMessage("Salary record saved. Payslip is available below.");
+      setMessage("Salary record saved. Payslip generated below.");
+      await handlePayslip(saved.id);
 
       setCtc("");
       setHra("");
@@ -279,7 +280,9 @@ export default function Payroll() {
       setOtherDeductions("");
 
       await loadData();
-      document.getElementById("payroll-records")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.setTimeout(() => {
+        document.getElementById("payslip-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 0);
     } catch (err) {
       setError(
         err instanceof Error
@@ -877,7 +880,7 @@ export default function Payroll() {
       </div>
 
       {payslip && (
-        <div className="employees-panel">
+        <div className="employees-panel" id="payslip-preview">
           <div className="panel-header">
             <div>
               <p className="page-eyebrow">Payslip</p>

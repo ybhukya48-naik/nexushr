@@ -198,6 +198,8 @@ class PayrollServiceTest {
         assertThat(result.getCtc()).isEqualByComparingTo("1200000");
         assertThat(result.getExpectedWorkMinutes()).isEqualTo(26 * 480);
         assertThat(result.getWorkedMinutes()).isEqualTo(480);
+        assertThat(result.getWorkingDays()).isEqualTo(1);
+        assertThat(result.getActualHours()).isEqualByComparingTo("8.00");
         assertThat(result.getEarnedGross()).isEqualByComparingTo("3846.15");
         assertThat(result.getOvertimeMinutes()).isEqualTo(60);
         assertThat(result.getOvertime()).isEqualByComparingTo("0");

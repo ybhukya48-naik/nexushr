@@ -226,9 +226,9 @@ public class PayrollService {
         payrollRecord.setEarnedGross(parts.earnings());
         payrollRecord.setBonus(incentives);
         payrollRecord.setOvertime(ZERO.setScale(2, RoundingMode.HALF_UP));
-        payrollRecord.setWorkingDays(hours.businessDays());
         payrollRecord.setActualHours(BigDecimal.valueOf(hours.workedMinutes())
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
+        payrollRecord.setWorkingDays(hours.presentDays());
         payrollRecord.setCasualLeave(BigDecimal.valueOf(hours.approvedCasualLeaveMinutes())
                 .divide(BigDecimal.valueOf(AttendanceRules.WORK_MINUTES), 2, RoundingMode.HALF_UP));
         payrollRecord.setRequiredHours(BigDecimal.valueOf(8));
