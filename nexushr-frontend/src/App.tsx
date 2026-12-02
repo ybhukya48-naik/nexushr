@@ -951,8 +951,10 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
     setLoading(true);
     try {
       const result = await resetLoginPassword(email);
+      setUsername(result.email || email);
+      setPassword("");
       setPasswordHelp(null);
-      setNotice(result.message || "A sign-in password was sent to that email.");
+      setNotice(`${result.message || "A sign-in password was sent to that email."} Enter the temporary password, then set your own password.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the password email.");
     } finally {

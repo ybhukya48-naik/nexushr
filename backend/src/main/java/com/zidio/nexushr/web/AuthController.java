@@ -423,7 +423,9 @@ public class AuthController {
             }
             employeeService.storeEmailedPassword(employee.getId(), temporary);
             return ResponseEntity.ok(Map.of(
-                    "message", "A new sign-in password was sent to " + employee.getEmail() + ". Use it to sign in."
+                    "message", "A new sign-in password was sent to " + employee.getEmail() + ". Use it to sign in with this email.",
+                    "email", employee.getEmail(),
+                    "employeeCode", employee.getEmployeeCode() == null ? "" : employee.getEmployeeCode()
             ));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));

@@ -227,7 +227,7 @@ export function setLoginPassword(email: string, currentPassword: string, newPass
 }
 
 export function resetLoginPassword(email: string) {
-  return request<{ message: string }>("/auth/reset-password", {
+  return request<{ message: string; email?: string; employeeCode?: string }>("/auth/reset-password", {
     method: "POST",
     body: JSON.stringify({ email }),
   });

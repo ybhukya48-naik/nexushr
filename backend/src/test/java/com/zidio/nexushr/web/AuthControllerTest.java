@@ -224,6 +224,30 @@ class AuthControllerTest {
     }
 
     @Test
+    void resetPassword_employeeReturnsEmailLoginAndForcesPasswordChange() throws Exception {
+        Employee employee = new Employee();
+        employee.setId(8L);
+        employee.setEmployeeCode("EMP008");
+        employee.setEmail("staff@example.com");
+        employee.setRoleType(RoleType.EMPLOYEE);
+        employee.setPasswordChangeRequired(false);
+        when(employeeService.findAccountForPasswordHelp("staff@example.com")).thenReturn(employee);
+        when(employeeService.newSignInPassword()).thenReturn("Temporary8");
+        when(resendEmailService.sendTextEmail(eq("staff@example.com"), anyString(), anyString()))
+                .thenReturn("sent-id");
+
+        mockMvc.perform(post("/api/v1/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"staff@example.com"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("staff@example.com"))
+                .andExpect(jsonPath("$.employeeCode").value("EMP008"));
+        verify(employeeService).storeEmailedPassword(8L, "Temporary8");
+    }
+
+    @Test
     void resetPassword_fixedHrAccountIsRejectedBeforeEmailIsSent() throws Exception {
         Employee hr = new Employee();
         hr.setRoleType(RoleType.HR);
