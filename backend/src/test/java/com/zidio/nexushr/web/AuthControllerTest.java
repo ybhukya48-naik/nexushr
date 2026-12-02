@@ -206,10 +206,8 @@ class AuthControllerTest {
         String hash = new BCryptPasswordEncoder().encode("newpassword1");
         when(employeeRepository.findLoginMatches("staff@gorlegroup.com"))
                 .thenReturn(List.<Object[]>of(new Object[]{
-                        "staff@gorlegroup.com", hash, "GG100", "EMPLOYEE", true, "ACTIVE", "Staff Name", "GORLE"
+                        "staff@gorlegroup.com", hash, "GG100", "EMPLOYEE", true, "ACTIVE", "Staff Name", "GORLE", true, true
                 }));
-        when(employeeRepository.findByEmailIgnoreCase("staff@gorlegroup.com"))
-                .thenReturn(Optional.empty());
         when(jwtTokenService.generate(anyString(), anyMap()))
                 .thenReturn("employee-token");
 
@@ -220,7 +218,9 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("employee-token"))
-                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"))
+                .andExpect(jsonPath("$.mustChangePassword").value(true))
+                .andExpect(jsonPath("$.profileCompleted").value(true));
     }
 
     @Test

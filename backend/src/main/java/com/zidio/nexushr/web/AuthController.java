@@ -292,9 +292,8 @@ public class AuthController {
                 }
 
                 String token = jwtTokenService.generate(email, Map.of("role", role));
-                Employee signedIn = employeeRepository.findByEmailIgnoreCase(email).orElse(null);
-                boolean mustChange = signedIn != null && signedIn.isPasswordChangeRequired();
-                boolean profileDone = signedIn == null || signedIn.isProfileCompleted();
+                boolean mustChange = isActiveFlag(row.length > 8 ? row[8] : null);
+                boolean profileDone = row.length <= 9 || isActiveFlag(row[9]);
                 return ResponseEntity.ok(new AuthDtos.LoginResponse(token, role, name, mustChange, profileDone));
             }
 

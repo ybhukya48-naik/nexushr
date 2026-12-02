@@ -24,7 +24,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     Optional<Employee> findByEmailIgnoreCase(String email);
 
     @Query(value = """
-            SELECT e.email, e.password, e.employee_code, e.role_type, e.active, e.lifecycle_status, e.full_name, c.code
+            SELECT e.email, e.password, e.employee_code, e.role_type, e.active, e.lifecycle_status,
+                   e.full_name, c.code, e.password_change_required, e.profile_completed
             FROM employees e
             LEFT JOIN companies c ON c.id = e.company_id
             WHERE lower(trim(e.employee_code)) = lower(trim(:login))
