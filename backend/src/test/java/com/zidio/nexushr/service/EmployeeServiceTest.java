@@ -6,6 +6,7 @@ import com.zidio.nexushr.domain.EmployeeLifecycleStatus;
 import com.zidio.nexushr.domain.RoleType;
 import com.zidio.nexushr.repository.CompanyRepository;
 import com.zidio.nexushr.repository.EmployeeRepository;
+import com.zidio.nexushr.service.email.ResendEmailService;
 import com.zidio.nexushr.web.dto.EmployeeRequest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -38,6 +39,9 @@ class EmployeeServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private ResendEmailService resendEmailService;
 
     @Mock
     private EntityManager entityManager;
@@ -164,6 +168,7 @@ class EmployeeServiceTest {
     @Test
     void create_starterAcceptsEmployeeOwnEmail() {
         request.setStarterAccount(true);
+        when(resendEmailService.sendTextEmail(anyString(), anyString(), anyString())).thenReturn("test-email-id");
         when(employeeRepository.save(any(Employee.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 

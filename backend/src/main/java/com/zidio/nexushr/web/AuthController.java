@@ -46,7 +46,7 @@ public class AuthController {
     private final EmployeeService employeeService;
     private final ResendEmailService resendEmailService;
 
-    @Value("${app.auth.demo-users-enabled:true}")
+    @Value("${app.auth.demo-users-enabled:false}")
     private boolean demoUsersEnabled;
 
     public AuthController(
@@ -538,3 +538,4 @@ public class AuthController {
                 "attendance", "kept");
     }
 }
+

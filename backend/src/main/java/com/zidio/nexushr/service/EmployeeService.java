@@ -6,11 +6,14 @@ import com.zidio.nexushr.domain.Company;
 import com.zidio.nexushr.domain.RoleType;
 import com.zidio.nexushr.repository.EmployeeRepository;
 import com.zidio.nexushr.repository.CompanyRepository;
+import com.zidio.nexushr.service.email.ResendEmailService;
 import com.zidio.nexushr.web.dto.EmployeeRequest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -25,17 +28,19 @@ public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
-
+    private final ResendEmailService resendEmailService;
     @PersistenceContext
     private EntityManager entityManager;
 
     public EmployeeService(
             EmployeeRepository employeeRepository,
             CompanyRepository companyRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            ResendEmailService resendEmailService) {
         this.employeeRepository = employeeRepository;
         this.companyRepository = companyRepository;
         this.passwordEncoder = passwordEncoder;
+        this.resendEmailService = resendEmailService;
     }
 
     public List<Employee> findAll() {
@@ -104,10 +109,8 @@ public class EmployeeService {
         employee.setEmail(email.isBlank() ? request.getEmail() : email);
         employee.setPhone(request.getPhone());
         employee.setAccountNumber(request.getAccountNumber());
-        String rawPassword = request.getPassword();
-        if (starter && (rawPassword == null || rawPassword.isBlank())) {
-            rawPassword = CompanyPasswords.initialPassword(companyCode);
-        }
+        String temporaryPassword = starter ? newSignInPassword() : null;
+        String rawPassword = starter ? temporaryPassword : request.getPassword();
         employee.setPassword(
                 rawPassword == null || rawPassword.isBlank()
                         ? ExcelPayrollService.UNSET_PASSWORD_HASH
@@ -157,7 +160,76 @@ public class EmployeeService {
             employee.setReportingManagerId(manager.getId());
         }
 
-        return employeeRepository.save(employee);
+        Employee savedEmployee = employeeRepository.save(employee);
+
+        if (starter) {
+            boolean gorle = savedEmployee.getCompany() != null
+                    && "GORLE".equalsIgnoreCase(savedEmployee.getCompany().getCode());
+
+            String host = gorle
+                    ? "https://hr.gorlegroup.com"
+                    : "https://hr.cyond.com";
+
+            String signInPath;
+            if (savedEmployee.getRoleType() == RoleType.ADMIN
+                    || savedEmployee.getRoleType() == RoleType.SUPER_ADMIN) {
+                signInPath = "/admin-login";
+            } else if (savedEmployee.getRoleType() == RoleType.HR) {
+                signInPath = "/login";
+            } else if (savedEmployee.getRoleType() == RoleType.MANAGER) {
+                signInPath = "/manager-login";
+            } else {
+                signInPath = "/employee-login";
+            }
+
+            String emailBody = """
+                    Welcome to NexusHR.
+
+                    Your account has been created.
+
+                    Name: %s
+                    Employee Code: %s
+                    Login Email: %s
+
+                    Temporary Password: %s
+
+                    Sign in: %s
+
+                    After signing in, you must create your own new password.
+                    Please keep your password confidential.
+                    """.formatted(
+                    savedEmployee.getFullName(),
+                    savedEmployee.getEmployeeCode(),
+                    savedEmployee.getEmail(),
+                    temporaryPassword,
+                    host + signInPath
+            );
+
+            try {
+                String emailResult = resendEmailService.sendTextEmail(
+                        savedEmployee.getEmail(),
+                        "Your NexusHR account and temporary password",
+                        emailBody
+                );
+
+                if ("skipped".equals(emailResult)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_GATEWAY,
+                            "Account creation cancelled: email service is not configured."
+                    );
+                }
+            } catch (ResponseStatusException ex) {
+                throw ex;
+            } catch (RuntimeException ex) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Account creation cancelled because the temporary password email could not be sent.",
+                        ex
+                );
+            }
+        }
+
+        return savedEmployee;
     }
 
     public Employee update(
@@ -575,3 +647,4 @@ public class EmployeeService {
         employeeRepository.deleteById(id);
     }
 }
+

@@ -32,7 +32,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      DEMO_USERS_ENABLED: "true"
+      DEMO_USERS_ENABLED: "false"
       SWAGGER_ENABLED: "false"
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Kolkata"
 
