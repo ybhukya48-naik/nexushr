@@ -15,6 +15,8 @@ import com.zidio.nexushr.repository.PerformanceGoalRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service("authorizationService")
 public class AuthorizationService {
 
@@ -260,13 +262,30 @@ public class AuthorizationService {
             return null;
         }
 
-        String username = authentication.getName();
+        Object details = authentication.getDetails();
+        if (details instanceof Number employeeId) {
+            return employeeRepository.findById(employeeId.longValue()).orElse(null);
+        }
 
-        String login = username.trim();
-        return employeeRepository.findByEmailIgnoreCase(login)
-                .orElseGet(() ->
-                        employeeRepository
-                                .findByEmployeeCodeIgnoreCase(login)
-                                .orElse(null));
+        String login = authentication.getName().trim();
+        String preferredRole = preferredRole(authentication);
+        List<Employee> matches = employeeRepository.findAllByEmailIgnoreCase(login);
+        if (matches == null || matches.isEmpty()) {
+            matches = employeeRepository.findAllByEmployeeCodeIgnoreCase(login);
+        }
+        return EmployeeAccountChooser.choose(matches, preferredRole);
+    }
+
+    private static String preferredRole(Authentication authentication) {
+        if (authentication.getAuthorities() == null) {
+            return null;
+        }
+        return authentication.getAuthorities().stream()
+                .map(authority -> authority.getAuthority())
+                .filter(authority -> authority != null && authority.startsWith("ROLE_"))
+                .map(authority -> authority.substring("ROLE_".length()))
+                .filter(role -> !role.isBlank())
+                .findFirst()
+                .orElse(null);
     }
 }

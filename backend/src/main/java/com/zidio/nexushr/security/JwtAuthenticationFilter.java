@@ -70,7 +70,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     null,
                     authorities
             );
-            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            Long employeeId = longClaim(claims.get("employeeId"));
+            authentication.setDetails(employeeId == null
+                    ? new WebAuthenticationDetailsSource().buildDetails(request)
+                    : employeeId);
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
             if (log.isDebugEnabled()) {
@@ -89,5 +92,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static Long longClaim(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Long.parseLong(text.trim());
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        return null;
     }
 }

@@ -291,7 +291,7 @@ public class AuthController {
                     return ResponseEntity.status(401).body(Map.of("message", identifierError));
                 }
 
-                String token = jwtTokenService.generate(email, Map.of("role", role));
+                String token = jwtTokenService.generate(email, loginClaims(role, row.length > 10 ? row[10] : null));
                 boolean mustChange = isActiveFlag(row.length > 8 ? row[8] : null);
                 boolean profileDone = row.length <= 9 || isActiveFlag(row[9]);
                 return ResponseEntity.ok(new AuthDtos.LoginResponse(token, role, name, mustChange, profileDone));
@@ -321,6 +321,28 @@ public class AuthController {
             return "Use the saved email or employee code for this management account.";
         }
         return email ? null : "Employees and managers sign in with their email address.";
+    }
+
+    private static Map<String, Object> loginClaims(String role, Object employeeId) {
+        Long id = toLong(employeeId);
+        if (id == null) {
+            return Map.of("role", role);
+        }
+        return Map.of("role", role, "employeeId", id);
+    }
+
+    private static Long toLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value.toString().trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private boolean passwordMatches(String rawPassword, String storedHash) {

@@ -446,9 +446,14 @@ public class EmployeeService {
             throw new IllegalArgumentException("Enter the cyond email or the Gorle employee code");
         }
         String typed = email.trim();
-        Employee employee = employeeRepository.findByEmailIgnoreCase(typed)
-                .or(() -> employeeRepository.findByEmployeeCodeIgnoreCase(typed))
-                .orElseThrow(() -> new IllegalArgumentException("No account uses that email or employee code"));
+        List<Employee> matches = employeeRepository.findAllByEmailIgnoreCase(typed);
+        if (matches == null || matches.isEmpty()) {
+            matches = employeeRepository.findAllByEmployeeCodeIgnoreCase(typed);
+        }
+        Employee employee = com.zidio.nexushr.security.EmployeeAccountChooser.choose(matches, null);
+        if (employee == null) {
+            throw new IllegalArgumentException("No account uses that email or employee code");
+        }
         if (!employee.isActive()
                 || employee.getLifecycleStatus() == EmployeeLifecycleStatus.OFFBOARDED
                 || employee.getLifecycleStatus() == EmployeeLifecycleStatus.OFFBOARDING) {

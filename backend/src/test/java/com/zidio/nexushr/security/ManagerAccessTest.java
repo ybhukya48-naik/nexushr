@@ -2,7 +2,9 @@ package com.zidio.nexushr.security;
 
 import com.zidio.nexushr.domain.Company;
 import com.zidio.nexushr.domain.Employee;
+import com.zidio.nexushr.domain.EmployeeLifecycleStatus;
 import com.zidio.nexushr.domain.PayrollRecord;
+import com.zidio.nexushr.domain.RoleType;
 import com.zidio.nexushr.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -30,7 +32,7 @@ class ManagerAccessTest {
         Employee report = employee(2L, cyond, 1L);
         Employee other = employee(3L, cyond, 9L);
         Employee foreign = employee(4L, gorle, 1L);
-        when(employees.findByEmailIgnoreCase("manager@example.com")).thenReturn(Optional.of(manager));
+        when(employees.findAllByEmailIgnoreCase("manager@example.com")).thenReturn(List.of(manager));
         var auth = new UsernamePasswordAuthenticationToken("manager@example.com", null,
                 List.of(new SimpleGrantedAuthority("ROLE_MANAGER")));
 
@@ -44,6 +46,27 @@ class ManagerAccessTest {
         record.setEmployee(report);
         when(payrolls.findById(9L)).thenReturn(Optional.of(record));
         assertThat(authorization.canAccessPayroll(9L, auth)).isFalse();
+    }
+
+    @Test
+    void duplicateEmailUsesTheActiveMatchingRole() {
+        EmployeeRepository employees = mock(EmployeeRepository.class);
+        AuthorizationService authorization = new AuthorizationService(employees,
+                mock(LeaveRequestRepository.class), mock(PayrollRepository.class), mock(NotificationRepository.class),
+                mock(PerformanceGoalRepository.class), mock(PerformanceFeedbackRepository.class));
+        Employee older = employee(4L, new Company(), null);
+        older.setRoleType(RoleType.EMPLOYEE);
+        older.setActive(true);
+        older.setLifecycleStatus(EmployeeLifecycleStatus.ACTIVE);
+        Employee manager = employee(9L, new Company(), null);
+        manager.setRoleType(RoleType.MANAGER);
+        manager.setActive(true);
+        manager.setLifecycleStatus(EmployeeLifecycleStatus.ACTIVE);
+        when(employees.findAllByEmailIgnoreCase("ybhukya48@gmail.com")).thenReturn(List.of(older, manager));
+        var auth = new UsernamePasswordAuthenticationToken("ybhukya48@gmail.com", null,
+                List.of(new SimpleGrantedAuthority("ROLE_MANAGER")));
+
+        assertThat(authorization.authenticatedEmployeeId(auth)).isEqualTo(9L);
     }
 
     private static Employee employee(Long id, Company company, Long managerId) {

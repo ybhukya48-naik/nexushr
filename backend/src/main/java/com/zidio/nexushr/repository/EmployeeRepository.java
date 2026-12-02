@@ -23,9 +23,11 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     Optional<Employee> findByEmailIgnoreCase(String email);
 
+    List<Employee> findAllByEmailIgnoreCase(String email);
+
     @Query(value = """
             SELECT e.email, e.password, e.employee_code, e.role_type, e.active, e.lifecycle_status,
-                   e.full_name, c.code, e.password_change_required, e.profile_completed
+                   e.full_name, c.code, e.password_change_required, e.profile_completed, e.id
             FROM employees e
             LEFT JOIN companies c ON c.id = e.company_id
             WHERE lower(trim(e.employee_code)) = lower(trim(:login))
@@ -35,6 +37,7 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
                     AND right(regexp_replace(coalesce(e.phone, ''), '[^0-9]', '', 'g'), 10)
                         = right(regexp_replace(:login, '[^0-9]', '', 'g'), 10)
                   )
+            ORDER BY e.id DESC
             """, nativeQuery = true)
     List<Object[]> findLoginMatches(@Param("login") String login);
 
@@ -59,6 +62,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     Optional<Employee> findByEmployeeCode(String employeeCode);
 
     Optional<Employee> findByEmployeeCodeIgnoreCase(String employeeCode);
+
+    List<Employee> findAllByEmployeeCodeIgnoreCase(String employeeCode);
 
     boolean existsByEmail(String email);
 
