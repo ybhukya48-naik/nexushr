@@ -1,0 +1,68 @@
+﻿
+========== SHEET: CONSTRUCTIONS DEPARTMENT ==========
+ROW 5: Y5=July Month | Z5=Working Days | AA5=19 | AH5=Not Ok
+ROW 10: B10=Department:- | D10=CONSTRUCTIONS  | Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Work Duration | AE10=Total work Duration | AF10=Extra Hours Worked | AG10=Approved Extra Hours | AH10=Approved by MD & TL | AI10=Payable Hours | AJ10=Late Comes (in Hours) | AK10=Late Come Cutt (in Days) | AL10=Net Payable Hours | AM10=CL | AN10=Net Payable Days | AO10=Charge Per Day | AP10=CTC | AQ10=Gross Salary | AR10=Earned Gross  | AS10=Basic | AT10=Earned Basic | AU10=HRA | AV10=Conveyance | AW10=Medical | AX10=Others  | AY10=PF | AZ10=ESI | BA10=PT | BB10=Final Pay | BJ10=Late Comes | BK10=Cuttings
+ROW 14: B14=02-Jul-2019 | D14=GS | E14=9:30 | G14=18:30 | H14=9:43:52 | J14=19:17:00 | K14=9:00 | L14=0:33 | M14=9:33 | O14=0:00 | P14=0:00 | R14=P | S14=09:43:52(in),19:17:00(out), | Z14=351914 | AA14=SRINIVAS.S | AB14=19 | AC14=171:00:00 | AD14=161:41:00 | AE14=198:11:00 | AF14=36:30:00 | AG14=2:20:00 | AH14=Not Ok | AI14=161:41:00 | AJ14=6 | AK14=1 | AL14=152:41:00 | AM14=0 | AN14=16.96481481 | AO14=?    877.19 | AP14=?    200,000.00 | AQ14=?    16,666.67 | AR14=?    14,881.42 | AS14=?    10,166.67 | AT14=?    9,077.66 | AU14=?    4,464.42 | AV14=?    535.73 | AW14=?    416.68 | AX14=?    386.92 | AY14=?    1,089.32 | AZ14=?    595.26 | BA14=150 | BB14=?    13,046.84 | BJ14=4 | BK14=0.5
+ROW 128: B128=Employee Code | D128=351914 | H128=Employee Name | K128=SRINIVAS.S
+
+========== SHEET: NDT DEPARTMENT ==========
+ROW 5: Y5=July Month | Z5=Working Days | AA5=19 | AH5=Not Ok
+ROW 10: B10=Department:- | D10=ACCOUNTS | Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Work Duration | AE10=Total work Duration | AF10=Extra Hours Worked | AG10=Approved Extra Hours | AH10=Approved by MD & TL | AI10=Payable Hours | AJ10=Late Comes (in Hours) | AK10=Late Come Cutt (in Days) | AL10=Net Payable Hours | AM10=CL | AN10=Net Payable Days | AO10=Charge Per Day | AP10=CTC | AQ10=Gross Salary | AR10=Earned Gross  | AS10=Basic | AT10=Earned Basic | AU10=HRA | AV10=Conveyance | AW10=Medical | AX10=Others  | AY10=PF | AZ10=ESI | BA10=PT | BB10=Final Pay | BJ10=Late Comes | BK10=Cuttings
+
+========== SHEET: CONSTRUCTIONS DEPARTMENT. ==========
+ROW 5: Y5=July Month | Z5=Working Days | AA5=31 | AH5=Not Ok
+ROW 10: B10=Department:- | D10=CONSTRUCTION DEPARTMENT | Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Work Duration | AE10=Total work Duration | AF10=Extra Hours Worked | AG10=Approved Extra Hours | AH10=Approved by MD & TL | AI10=Payable Hours | AJ10=Late Comes (in Hours) | AK10=Late Come Cutt (in Days) | AL10=Net Payable Hours | AM10=CL | AN10=Net Payable Days | AO10=Charge Per Day | AP10=CTC | AQ10=Gross Salary | AR10=Earned Gross  | AS10=Basic | AT10=Earned Basic | AU10=HRA | AV10=Conveyance | AW10=Medical | AX10=Others  | AY10=PF | AZ10=ESI | BA10=PT | BB10=Final Pay | BJ10=Late Comes | BK10=Cuttings
+ROW 14: B14=02-Jul-2019 | D14=GS | E14=9:30 | G14=18:30 | H14=9:43:52 | J14=19:17:00 | K14=9:00 | L14=0:33 | M14=9:33 | O14=0:00 | P14=0:00 | R14=P | S14=09:43:52(in),19:17:00(out), | Z14=351914 | AA14=SRINIVAS.S | AB14=19 | AC14=171:00:00 | AD14=161:41:00 | AE14=198:11:00 | AF14=36:30:00 | AG14=2:20:00 | AH14=Not Ok | AI14=161:41:00 | AJ14=0 | AK14=0 | AL14=161:41:00 | AM14=0 | AN14=17.96481481 | AO14=?    537.63 | AP14=?    200,000.00 | AQ14=?    16,666.67 | AR14=?    9,658.50 | AS14=?    10,166.67 | AT14=?    5,891.69 | AU14=?    2,897.55 | AV14=?    347.71 | AW14=?    270.44 | AX14=?    251.12 | AY14=?    707.00 | AZ14=?    386.34 | BA14=150 | BB14=?    8,415.16 | BJ14=3 | BK14=0.5
+ROW 128: B128=Employee Code | D128=351914 | H128=Employee Name | K128=SRINIVAS.S
+
+========== SHEET: G GROUP STRUCTURAL DEPARTMENT ==========
+ROW 5: Y5=Sep-26 | Z5=Working Days | AA5=30 | AH5=Not Ok
+ROW 10: Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Work Duration | AE10=Total work Duration | AF10=Extra Hours Worked | AG10=Approved Extra Hours | AH10=Approved by MD & TL | AI10=Payable Hours | AJ10=Late Comes (in Hours) | AK10=Late Come Cutt (in Hours) | AL10=COMBOS | AM10=Net Payable Hours | AN10=CL | AO10=Net Payable Days | AP10=Charge Per Day | AQ10=CTC | AR10=Gross Salary | AS10=Earned Gross  | AT10=Basic | AU10=Earned Basic | AV10=HRA | AW10=Conveyance | AX10=Medical | AY10=Others  | AZ10=PF | BA10=ESI | BB10=PT | BC10= Pay | BD10=Insurances | BE10=ARREARS  | BF10=Final Pay | BG10=ACCOUNT NO | BH10=IFSC CODE | BK10=Late Comes | BL10=Cuttings | BN10=CL
+ROW 31: Y31=21 | Z31=Intern | AA31=Edara Nasara Babu | AB31=30 | AC31=0:00:00 | AD31=0:00:00 | AE31=0:00:00 | AF31=0:00:00 | AG31=5:00:00 | AH31=Not Ok | AI31=0:00:00 | AJ31=0 | AK31=0 | AL31=0 | AM31=0:00:00 | AN31=0 | AO31=30 | AP31=?    556 | AQ31=?    200,000 | AR31=?    16,667 | AS31=?    16,667 | AT31=?    10,167 | AU31=?    10,167 | AV31=?    5,000 | AW31=?    600 | AX31=?    467 | AY31=?    433 | AZ31=?    - 0 | BA31=?    - 0 | BB31=?    - 0 | BC31=?    16,667 | BD31=0 | BF31=?    16,667 | BG31=158112010001997 | BH31=UBIN0815811
+ROW 35: Y35=25 | Z35=231910 | AA35=Sharanya | AB35=28 | AC35=252:00:00 | AD35=252:00:00 | AE35=259:52:00 | AF35=7:52:00 | AG35=10:00:00 | AH35=Not Ok | AI35=252:00:00 | AJ35=0 | AK35=0 | AL35=0 | AM35=252:00:00 | AN35=2 | AO35=30 | AP35=?    556 | AQ35=?    200,000 | AR35=?    16,667 | AS35=?    16,667 | AT35=?    10,167 | AU35=?    10,167 | AV35=?    5,000 | AW35=?    600 | AX35=?    467 | AY35=?    433 | AZ35=?    - 0 | BA35=?    - 0 | BB35=?    200 | BC35=?    16,467 | BD35=-352 | BE35=0 | BF35=?    16,115 | BG35=038201539422 | BH35=ICIC0000382
+ROW 372: B372=Employee Code | D372=231910 | H372=Employee Name | K372=SHARANYA
+
+========== SHEET: NDT DEPARTMENT. ==========
+ROW 5: Y5=July Month | Z5=Working Days | AA5=31 | AH5=Not Ok
+ROW 10: B10=Department:- | D10=NDT | Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Work Duration | AE10=Total work Duration | AF10=Extra Hours Worked | AG10=Approved Extra Hours | AH10=Approved by MD & TL | AI10=Payable Hours | AJ10=Late Comes (in Hours) | AK10=Late Come Cutt (in Days) | AL10=Net Payable Hours | AM10=CL | AN10=Net Payable Days | AO10=Charge Per Day | AP10=CTC | AQ10=Gross Salary | AR10=Earned Gross  | AS10=Basic | AT10=Earned Basic | AU10=HRA | AV10=Conveyance | AW10=Medical | AX10=Others  | AY10=PF | AZ10=ESI | BA10=PT | BB10=Final Pay | BJ10=Late Comes | BK10=Cuttings
+
+========== SHEET: CYOND NDT ==========
+ROW 5: Y5=Sep-26 | Z5=Working Days | AA5=30 | AH5=Not Ok
+ROW 9: Z9=Employee Code | AA9=Employee Name | AB9=Total Present Days | AC9=Actual working Hours | AD9=Work Duration | AE9=Total work Duration | AF9=Extra Hours Worked | AG9=Approved Extra Hours | AH9=Approved by MD & TL | AI9=Payable Hours | AJ9=Late Comes (in Hours) | AK9=Late Come Cutt (in Hours) | AL9=combos | AM9=Net Payable Hours | AN9=CL | AO9=Net Payable Days | AP9=Charge Per Day | AQ9=CTC | AR9=Gross Salary | AS9=Earned Gross  | AT9=Basic | AU9=Earned Basic | AV9=HRA | AW9=Conveyance | AX9=Medical | AY9=Others  | AZ9=PF | BA9=ESI | BB9=PT | BC9= Pay | BD9=INSURANCE | BE9=ARREARS  | BF9=Final Pay | BG9=ACCOUNT NO | BH9=IFSC CODE | BN9=Late Comes | BO9=Cuttings
+
+========== SHEET: Cyond insentives ==========
+
+========== SHEET: Sheet2 ==========
+
+========== SHEET: GGC AND AP OFC ==========
+ROW 5: Y5=Sep-26 | Z5=Working Days | AA5=30 | AH5=Not Ok
+ROW 10: Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Work Duration | AE10=Total work Duration | AF10=Extra Hours Worked | AG10=Approved Extra Hours | AH10=Approved by MD & TL | AI10=Payable Hours | AJ10=Late Comes (in Hours) | AK10=Late Come Cutt (in Hours) | AL10=combos | AM10=Net Payable Hours | AN10=CL | AO10=Net Payable Days | AP10=Charge Per Day | AQ10=CTC | AR10=Gross Salary | AS10=Earned Gross  | AT10=Basic | AU10=Earned Basic | AV10=HRA | AW10=Conveyance | AX10=Medical | AY10=Others  | AZ10=PF | BA10=ESI | BB10=PT | BC10= Pay | BD10=ARRIERS | BE10=Deductions | BF10=Final Pay | BG10=ACCOUNT NO | BH10=IFSC CODE | BL10=Late Comes | BM10=Cuttings
+ROW 13: Z13=GGC | AA13=Srinivas Samala | AB13=30 | AC13=270:00:00 | AD13=270:00:00 | AE13=273:22:00 | AF13=3:22:00 | AG13=2:39:00 | AH13=Not Ok | AI13=270:00:00 | AJ13=0 | AK13=0 | AL13=0 | AM13=270:00:00 | AN13=0 | AO13=30 | AP13=?    2,167 | AQ13=?    780,000 | AR13=?    65,000 | AS13=?    65,000 | AT13=?    39,650 | AU13=?    39,650 | AV13=?    19,500 | AW13=?    2,340 | AX13=?    1,820 | AY13=?    1,690.00 | BA13=?    - 0 | BB13=200 | BC13=?    64,800 | BD13=21548 | BF13=?    86,348 | BG13=180601506603 | BL13=7 | BM13=2
+ROW 45: B45=Employee Code | D45=351914 | H45=Employee Name | K45=SRINIVAS SAMALA
+
+========== SHEET: Sheet1 ==========
+
+========== SHEET: Employee data ==========
+ROW 39: B39=35 | D39=Intern | E39=Edara Nasara Babu
+
+========== SHEET: 2025 CL ==========
+ROW 8: B8=6 | D8=SHARANYA | F8=1 | G8=1 | H8=1 | I8=0 | J8=2 | K8=1 | L8=1 | M8=0 | N8=2 | O8=0 | P8=0 | Q8=0
+
+========== SHEET: 2026 CL ==========
+ROW 27: B27=25 | C27=Intern | D27=Edara Nasara Babu
+ROW 32: B32=30 | C32=231910 | D32=Sharanya
+
+========== SHEET: Employs Salaris ==========
+ROW 1: A1=S,no | B1=ID No | D1=Name | E1=CTC | F1=Gross Salay
+ROW 9: A9=8 | B9=231910 | D9=SHARANYA | E9=Rs.    624,000 | F9=Rs.    52,000
+ROW 48: B48=ID No | D48=Name | E48=CTC | F48=Gross salary
+
+========== SHEET: Increment ==========
+ROW 3: B3=Name | C3=CTC
+
+========== SHEET: Sheet3 ==========
+ROW 15: B15=8 | C15=1/6/17 | D15=231910 | E15=SHARANYA | F15=Senior Draftsman | G15=sharanya1144@gmail.com
+
+========== SHEET: TECH 9 ==========
+ROW 5: I5=01-Jun-2019 To 30-Jun-2019 | Y5=July Month | Z5=Working Days | AA5=27 | AG5=Not Ok
+ROW 10: B10=Department:- | D10=ACCOUNTS | Z10=Employee Code | AA10=Employee Name | AB10=Total Present Days | AC10=Actual working Hours | AD10=Total worked Hours | AE10=Extra Hours Worked | AF10=Approved Extra Hours | AG10=Approved by MD & TL | AH10=Payable Hours | AI10=Late Comes (in Hours) | AJ10=Late Come Cutt (in Days) | AK10=Net Payable Hours | AL10=CL | AM10=Net Payable Days | AN10=Charge Per Day | AO10=CTC | AP10=Gross Salary | AQ10=Earned Gross  | AR10=Basic | AS10=Earned Basic | AT10=HRA | AU10=Conveyance | AV10=Medical | AW10=Others  | AX10=PF | AY10=ESI | AZ10=PT | BA10=Final Pay | BI10=Late Comes | BJ10=Cuttings
