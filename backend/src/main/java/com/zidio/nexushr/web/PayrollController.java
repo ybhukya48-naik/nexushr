@@ -7,6 +7,7 @@ import com.zidio.nexushr.service.PayrollService;
 import com.zidio.nexushr.service.email.ResendEmailService;
 import com.zidio.nexushr.web.dto.PayrollAutoComponentsResponse;
 import com.zidio.nexushr.web.dto.PayrollRequest;
+import com.zidio.nexushr.web.dto.PayrollEditRequest;
 import com.zidio.nexushr.web.dto.PayrollResponse;
 import com.zidio.nexushr.web.dto.PayslipResponse;
 import com.zidio.nexushr.service.AttendanceService;
@@ -258,6 +259,16 @@ public class PayrollController {
         );
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN') and @authorizationService.canAccessPayroll(#id, authentication)")
+    public PayrollResponse updateManual(
+            @PathVariable Long id,
+            @RequestBody PayrollEditRequest request) {
+
+        return PayrollResponse.from(
+                payrollService.updateManual(id, request)
+        );
+    }
     @PostMapping("/{id}/mark-paid")
     @PreAuthorize("@authorizationService.canAccessPayroll(#id, authentication)")
     public PayrollResponse markPaid(

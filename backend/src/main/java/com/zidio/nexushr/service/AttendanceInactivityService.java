@@ -73,32 +73,67 @@ public class AttendanceInactivityService {
     @Scheduled(fixedDelay = 60_000, initialDelay = 20_000)
     @Transactional
     public void closeExpiredOpenSessions() {
-        LocalDateTime now = LocalDateTime.now(AttendanceService.COMPANY_ZONE);
+        closeExpiredOpenSessions(LocalDateTime.now(AttendanceService.COMPANY_ZONE));
+    }
+
+    @Transactional
+    void closeExpiredOpenSessions(LocalDateTime now) {
         for (Long recordId : attendanceRepository.findOpenRecordIds()) {
             try {
                 AttendanceRecord record = attendanceRepository.lockById(recordId).orElse(null);
                 if (record == null || record.getCheckInTime() == null || record.getCheckOutTime() != null) {
                     continue;
                 }
-                LocalDate date = record.getAttendanceDate() != null
-                        ? record.getAttendanceDate()
-                        : record.getCheckInTime().toLocalDate();
+
                 Employee employee = record.getEmployee();
-                if (employee == null || employee.isSiteVisitor()
-                        || !attendancePolicyService.closeIfHeartbeatExpired(record, now)) {
+                if (employee == null || employee.isSiteVisitor()) {
                     continue;
                 }
+
+                LocalDateTime deadline = AttendanceRules.automaticLogoutAt(record.getCheckInTime());
+                boolean heartbeatExpired = attendancePolicyService.closeIfHeartbeatExpired(record, now);
+
+                if (!heartbeatExpired) {
+                    if (deadline == null || now.isBefore(deadline)) {
+                        continue;
+                    }
+                    attendancePolicyService.automaticLogout(record);
+                }
+
                 attendanceRepository.save(record);
+
                 if (employee.getId() == null) {
                     continue;
                 }
+
+                LocalDate date = record.getAttendanceDate() != null
+                        ? record.getAttendanceDate()
+                        : record.getCheckInTime().toLocalDate();
                 String marker = date + " automatic logout";
-                notify(
-                        employee,
-                        "Automatic logout",
-                        marker + ". Check-out was saved at the last heartbeat after 30 minutes without a heartbeat.",
-                        false);
-                notifyReportingManager(employee, marker, "was checked out after 30 minutes without a heartbeat", false);
+
+                if (heartbeatExpired) {
+                    notify(
+                            employee,
+                            "Automatic logout",
+                            marker + ". Check-out was saved at the last heartbeat after 30 minutes without a heartbeat.",
+                            false);
+                    notifyReportingManager(
+                            employee,
+                            marker,
+                            "was checked out after 30 minutes without a heartbeat",
+                            false);
+                } else {
+                    notify(
+                            employee,
+                            "Automatic logout",
+                            marker + ". Check-out was saved at the scheduled automatic logout deadline.",
+                            false);
+                    notifyReportingManager(
+                            employee,
+                            marker,
+                            "was checked out at the scheduled automatic logout deadline",
+                            false);
+                }
             } catch (RuntimeException ex) {
                 log.warn("Could not close a forgotten check-in for record {}", recordId, ex);
             }

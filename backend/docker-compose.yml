@@ -30,6 +30,7 @@ services:
       - .env
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      SERVER_ADDRESS: "0.0.0.0"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       DEMO_USERS_ENABLED: "false"

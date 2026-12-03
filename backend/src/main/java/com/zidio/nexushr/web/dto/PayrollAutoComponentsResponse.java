@@ -17,5 +17,7 @@ public record PayrollAutoComponentsResponse(
         int shortfallMinutes,
         int overtimeMinutes,
         BigDecimal leaveDeduction,
-        BigDecimal overtimeAmount) {
+        BigDecimal overtimeAmount,
+        int unpaidLeaveMinutes,
+        BigDecimal unpaidLeaveDeduction) {
 }

@@ -41,7 +41,7 @@ public final class PaidCasualLeave {
                 .sorted(Comparator.comparing(LeaveRequest::getStartDate)
                         .thenComparing(LeaveRequest::getEndDate))
                 .toList();
-        int remaining = AttendanceRules.WORK_MINUTES;
+        int remaining = AttendanceRules.WORK_MINUTES * (gorle ? 2 : 1);
         int credited = 0;
         Set<LocalDate> countedDates = new java.util.HashSet<>();
         for (LeaveRequest leave : approved) {
@@ -59,6 +59,6 @@ public final class PaidCasualLeave {
                         Math.max(0, AttendanceRules.WORK_MINUTES - workedByDate.getOrDefault(day, 0)));
             }
         }
-        return new Credit(AttendanceRules.WORK_MINUTES - remaining, credited);
+        return new Credit(AttendanceRules.WORK_MINUTES * (gorle ? 2 : 1) - remaining, credited);
     }
 }

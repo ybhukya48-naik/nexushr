@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   createPayroll,
+  updatePayroll,
   getEmployees,
   getCurrentEmployee,
   getEmployeePayroll,
@@ -17,6 +18,7 @@ import {
   type EmployeeResponse,
   type PayrollAutoComponentsResponse,
   type PayrollRecord,
+  type PayrollEditRequest,
   type PayslipResponse,
 } from "../api";
 
@@ -67,8 +69,14 @@ export default function Payroll() {
   const [payMonth, setPayMonth] = useState(currentMonth());
 
   const [ctc, setCtc] = useState("");
+  const [basicSalary, setBasicSalary] = useState("");
   const [hra, setHra] = useState("");
+  const [conveyance, setConveyance] = useState("");
+  const [medical, setMedical] = useState("");
+  const [otherAllowance, setOtherAllowance] = useState("");
   const [bonus, setBonus] = useState("");
+  const [leaveDeduction, setLeaveDeduction] = useState("");
+  const [editingRecordId, setEditingRecordId] = useState<number | null>(null);
   const [overtime, setOvertime] = useState("");
   const [pf, setPf] = useState("");
   const [insurance, setInsurance] = useState("");
@@ -229,11 +237,70 @@ export default function Payroll() {
     void loadAutoComponents(selectedEmployee, payMonth);
   }, [selectedEmployee, payMonth, isManagementRole, autoFromAttendance]);
 
+
+  function handleEditPayroll(record: PayrollRecord) {
+    if (record.status === "PAID") {
+      setError("Paid salary records cannot be edited.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setPayslip(null);
+
+    setEditingRecordId(record.id);
+    setSelectedEmployee(String(record.employee.id));
+    setPayMonth(record.payMonth);
+    setAutoFromAttendance(false);
+
+    setBasicSalary(String(record.basicSalary ?? 0));
+    setHra(String(record.hra ?? 0));
+    setConveyance(String(record.conveyance ?? 0));
+    setMedical(String(record.medical ?? 0));
+    setOtherAllowance(String(record.others ?? 0));
+    setBonus(String(record.bonus ?? 0));
+
+    setPf(String(record.pf ?? 0));
+    setInsurance(String(record.esi ?? 0));
+    setProfessionalTax(String(record.pt ?? 0));
+    setTds(String(record.taxAmount ?? 0));
+    setLeaveDeduction(String(record.leaveDeduction ?? 0));
+    setOtherDeductions(String(record.otherDeductions ?? 0));
+
+    setCtc("");
+
+    window.setTimeout(() => {
+      document.getElementById("payroll-form")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 0);
+  }
+
+  function handleCancelEdit() {
+    setEditingRecordId(null);
+    setBasicSalary("");
+    setHra("");
+    setConveyance("");
+    setMedical("");
+    setOtherAllowance("");
+    setLeaveDeduction("");
+    setBonus("");
+    setPf("");
+    setInsurance("");
+    setProfessionalTax("");
+    setTds("");
+    setOtherDeductions("");
+    setCtc("");
+    setAutoFromAttendance(true);
+    setError("");
+    setMessage("");
+  }
   async function handleGenerate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!isManagementRole) {
-      setError("Only HR, Admin or Manager users can generate payroll.");
+      setError("Only HR, Admin or Super Admin users can generate payroll.");
       return;
     }
 
@@ -247,29 +314,60 @@ export default function Payroll() {
     setMessage("");
 
     try {
-      const saved = await createPayroll({
-        employeeId: Number(selectedEmployee),
-        payMonth,
-        autoFromAttendance,
-        ctc: toOptionalNumber(ctc),
-        hra: toOptionalNumber(hra),
-        bonus: toOptionalNumber(bonus),
-        overtime: toOptionalNumber(overtime),
-        pf: toOptionalNumber(pf),
-        esi: toOptionalNumber(insurance),
-        pt: toOptionalNumber(professionalTax),
-        tds: toOptionalNumber(tds),
-        otherDeductions: toOptionalNumber(otherDeductions),
-      });
+      let saved: PayrollRecord;
+
+      if (editingRecordId !== null) {
+        const editPayload: PayrollEditRequest = {
+          basicSalary: Number(basicSalary) || 0,
+          hra: Number(hra) || 0,
+          conveyance: Number(conveyance) || 0,
+          medical: Number(medical) || 0,
+          otherAllowance: Number(otherAllowance) || 0,
+          bonus: Number(bonus) || 0,
+          pf: Number(pf) || 0,
+          esi: Number(insurance) || 0,
+          pt: Number(professionalTax) || 0,
+          tds: Number(tds) || 0,
+          leaveDeduction: Number(leaveDeduction) || 0,
+          otherDeductions: Number(otherDeductions) || 0,
+        };
+
+        saved = await updatePayroll(editingRecordId, editPayload);
+      } else {
+        saved = await createPayroll({
+          employeeId: Number(selectedEmployee),
+          payMonth,
+          autoFromAttendance,
+          ctc: toOptionalNumber(ctc),
+          hra: toOptionalNumber(hra),
+          bonus: toOptionalNumber(bonus),
+          overtime: toOptionalNumber(overtime),
+          pf: toOptionalNumber(pf),
+          esi: toOptionalNumber(insurance),
+          pt: toOptionalNumber(professionalTax),
+          tds: toOptionalNumber(tds),
+          otherDeductions: toOptionalNumber(otherDeductions),
+        });
+      }
 
       setRecords((current) => [
         saved,
         ...current.filter((record) => !(record.employee.id === saved.employee.id && record.payMonth === saved.payMonth)),
       ]);
-      setMessage("Salary record saved. Payslip generated below.");
+      setMessage(
+        editingRecordId !== null
+          ? "Salary record updated successfully. Updated payslip is shown below."
+          : "Salary record saved. Payslip generated below."
+      );
+      setEditingRecordId(null);
       await handlePayslip(saved.id);
 
       setCtc("");
+      setBasicSalary("");
+      setConveyance("");
+      setMedical("");
+      setOtherAllowance("");
+      setLeaveDeduction("");
       setHra("");
       setBonus("");
       setOvertime("");
@@ -296,7 +394,7 @@ export default function Payroll() {
 
   async function handleMarkPaid(id: number) {
     if (!isManagementRole) {
-      setError("Only HR, Admin or Manager users can mark payroll as paid.");
+      setError("Only HR, Admin or Super Admin users can mark payroll as paid.");
       return;
     }
 
@@ -484,7 +582,7 @@ export default function Payroll() {
           </div>
 
 
-        <form className="payroll-salary-form" onSubmit={handleGenerate}>
+        <form id="payroll-form" className="payroll-salary-form" onSubmit={handleGenerate}>
           <div className="employee-filters">
             <label>
               Search employees
@@ -612,17 +710,50 @@ export default function Payroll() {
               : selectedEmployeeData?.annualCtc != null
                 ? selectedEmployeeData.annualCtc / 12
                 : selectedEmployeeData?.baseSalary || 0;
-            const ratio = autoComponents && autoComponents.expectedWorkMinutes > 0
-              ? Math.min(1, Math.max(0, ((autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes) / autoComponents.expectedWorkMinutes))
-              : 0;
+            const ratio = !autoFromAttendance
+              ? 1
+              : autoComponents && autoComponents.expectedWorkMinutes > 0
+                ? Math.min(1, Math.max(0, ((autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes) / autoComponents.expectedWorkMinutes))
+                : 0;
             const earned = monthAmount * ratio;
-            const incentiveAmount = Number(bonus) || 0;
-            const deductionAmount = (Number(pf) || 0) + (Number(insurance) || 0) + (Number(professionalTax) || 0) + (Number(tds) || 0) + (Number(otherDeductions) || 0);
-            const totalEarnings = earned + incentiveAmount;
-            const netPay = totalEarnings - deductionAmount;
-            const eligibleMinutes = autoComponents
-              ? (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes
+            const unpaidLeaveDeduction = !autoFromAttendance
+              ? Number(autoComponents?.unpaidLeaveDeduction ?? 0)
               : 0;
+
+            const isEditing = editingRecordId !== null;
+            const basicAmount = isEditing ? Number(basicSalary) || 0 : earned * 0.61;
+            const hraAmount = isEditing ? Number(hra) || 0 : earned * 0.30;
+            const conveyanceAmount = isEditing ? Number(conveyance) || 0 : earned * 0.036;
+            const medicalAmount = isEditing ? Number(medical) || 0 : earned * 0.028;
+            const otherAllowanceAmount = isEditing ? Number(otherAllowance) || 0 : earned * 0.026;
+
+            const incentiveAmount = Number(bonus) || 0;
+            const effectiveLeaveDeduction = isEditing
+              ? Number(leaveDeduction) || 0
+              : unpaidLeaveDeduction;
+
+            const deductionAmount =
+              (Number(pf) || 0) +
+              (Number(insurance) || 0) +
+              (Number(professionalTax) || 0) +
+              (Number(tds) || 0) +
+              (Number(otherDeductions) || 0) +
+              effectiveLeaveDeduction;
+
+            const totalEarnings =
+              basicAmount +
+              hraAmount +
+              conveyanceAmount +
+              medicalAmount +
+              otherAllowanceAmount +
+              incentiveAmount;
+
+            const netPay = totalEarnings - deductionAmount;
+            const eligibleMinutes = !autoFromAttendance
+              ? (autoComponents?.expectedWorkMinutes ?? 14040)
+              : autoComponents
+                ? (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes
+                : 0;
             const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : "₹0.00");
             return (
               <div className="pay-columns">
@@ -638,16 +769,48 @@ export default function Payroll() {
                     <input readOnly value={shown(monthAmount)} />
                   </label>
                   <small>
-                    Hourly rate: {money(monthAmount)} ÷ 234h = {money(monthAmount / 234)}. Formula: {hoursMinutes(eligibleMinutes)} × {money(monthAmount / 234)} = {money(monthAmount * eligibleMinutes / (234 * 60))} before deductions.
+                    {autoFromAttendance
+                      ? `Hourly rate: ${money(monthAmount)} / 234h = ${money(monthAmount / 234)}. Formula: ${hoursMinutes(eligibleMinutes)} × ${money(monthAmount / 234)} = ${money(monthAmount * eligibleMinutes / (234 * 60))} before deductions.`
+                      : `Attendance-independent earnings: full monthly CTC of ${money(monthAmount)} before deductions.`}
                   </small>
                 </section>
                 <section>
                   <h3>Earnings</h3>
-                  <label>Basic<input readOnly value={shown(earned * 0.61)} /></label>
-                  <label>HRA<input readOnly value={shown(earned * 0.3)} /></label>
-                  <label>Conveyance<input readOnly value={shown(earned * 0.036)} /></label>
-                  <label>Medical<input readOnly value={shown(earned * 0.028)} /></label>
-                  <label>Other allowance<input readOnly value={shown(earned * 0.026)} /></label>
+                  <label>
+                    Basic
+                    <input min="0" type="number" step="0.01"
+                      value={isEditing ? basicSalary : shown(basicAmount)}
+                      readOnly={!isEditing}
+                      onChange={(event) => setBasicSalary(event.target.value)} />
+                  </label>
+                  <label>
+                    HRA
+                    <input min="0" type="number" step="0.01"
+                      value={isEditing ? hra : shown(hraAmount)}
+                      readOnly={!isEditing}
+                      onChange={(event) => setHra(event.target.value)} />
+                  </label>
+                  <label>
+                    Conveyance
+                    <input min="0" type="number" step="0.01"
+                      value={isEditing ? conveyance : shown(conveyanceAmount)}
+                      readOnly={!isEditing}
+                      onChange={(event) => setConveyance(event.target.value)} />
+                  </label>
+                  <label>
+                    Medical
+                    <input min="0" type="number" step="0.01"
+                      value={isEditing ? medical : shown(medicalAmount)}
+                      readOnly={!isEditing}
+                      onChange={(event) => setMedical(event.target.value)} />
+                  </label>
+                  <label>
+                    Other allowance
+                    <input min="0" type="number" step="0.01"
+                      value={isEditing ? otherAllowance : shown(otherAllowanceAmount)}
+                      readOnly={!isEditing}
+                      onChange={(event) => setOtherAllowance(event.target.value)} />
+                  </label>
                   <label>
                     Incentives
                     <input min="0" type="number" step="0.01" value={bonus} onChange={(event) => setBonus(event.target.value)} placeholder="Extra, not part of the CTC" />
@@ -661,6 +824,19 @@ export default function Payroll() {
                   <label>Professional tax<input min="0" type="number" step="0.01" value={professionalTax} onChange={(event) => setProfessionalTax(event.target.value)} placeholder="0" /></label>
                   <label>TDS<input min="0" type="number" step="0.01" value={tds} onChange={(event) => setTds(event.target.value)} placeholder="0" /></label>
                   <label>Other deduction<input min="0" type="number" step="0.01" value={otherDeductions} onChange={(event) => setOtherDeductions(event.target.value)} placeholder="0" /></label>
+                  {isEditing ? (
+                    <label>
+                      Leave deduction
+                      <input min="0" type="number" step="0.01"
+                        value={leaveDeduction}
+                        onChange={(event) => setLeaveDeduction(event.target.value)} />
+                    </label>
+                  ) : !autoFromAttendance && (
+                    <label>
+                      Approved unpaid leave
+                      <input readOnly value={money(unpaidLeaveDeduction)} />
+                    </label>
+                  )}
                   <label>Total deductions<input readOnly value={money(deductionAmount)} /></label>
                   <label>
                     Net salary after deductions
@@ -675,10 +851,32 @@ export default function Payroll() {
           <button
             type="submit"
             className="primary-action"
-            disabled={saving || payrollEmployees.length === 0 || !selectedEmployee || !autoComponents || (autoComponents.expectedWorkMinutes > 0 && (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes <= 0)}
+            disabled={
+              saving ||
+              payrollEmployees.length === 0 ||
+              !selectedEmployee ||
+              (autoFromAttendance &&
+                (!autoComponents ||
+                  (autoComponents.expectedWorkMinutes > 0 &&
+                    (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) +
+                      autoComponents.paidLeaveMinutes <= 0)))
+            }
           >
-            {saving ? "Saving..." : "Save this salary record"}
+            {saving
+              ? (editingRecordId !== null ? "Saving changes..." : "Generating...")
+              : (editingRecordId !== null ? "Save Changes" : "Generate Salary Record")}
           </button>
+
+          {editingRecordId !== null && (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={saving}
+              onClick={handleCancelEdit}
+            >
+              Cancel Edit
+            </button>
+          )}
           </form>
         </div>
       )}
@@ -850,15 +1048,23 @@ export default function Payroll() {
                       </button>
 
                       {isManagementRole && record.status !== "PAID" && (
-                        <button
-                          type="button"
-                          className="primary-action"
-                          onClick={() =>
-                            void handleMarkPaid(record.id)
-                          }
-                        >
-                          Mark paid
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="table-action"
+                            onClick={() => handleEditPayroll(record)}
+                            disabled={saving}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="primary-action"
+                            onClick={() => void handleMarkPaid(record.id)}
+                          >
+                            Mark paid
+                          </button>
+                        </>
                       )}
                       </div>
                     </td>
@@ -991,7 +1197,3 @@ export default function Payroll() {
     </section>
   );
 }
-
-
-
-

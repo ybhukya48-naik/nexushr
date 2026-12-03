@@ -995,14 +995,34 @@ export interface PayrollAutoComponentsResponse {
   overtimeMinutes: number;
   leaveDeduction: number;
   overtimeAmount: number;
+  unpaidLeaveMinutes: number;
+  unpaidLeaveDeduction: number;
 }
 
+export interface PayrollEditRequest {
+  basicSalary: number;
+  hra: number;
+  conveyance: number;
+  medical: number;
+  otherAllowance: number;
+  bonus: number;
+  pf: number;
+  esi: number;
+  pt: number;
+  tds: number;
+  leaveDeduction: number;
+  otherDeductions: number;
+}
 export interface PayrollRecord {
   id: number;
   employee: EmployeeResponse;
   payMonth: string;
   basicSalary: number;
   hra: number;
+  conveyance?: number;
+  medical?: number;
+  others?: number;
+  earnedGross?: number;
   bonus: number;
   overtime: number;
   grossSalary: number;
@@ -1072,6 +1092,12 @@ export function createPayroll(payroll: PayrollRequest) {
   });
 }
 
+export function updatePayroll(id: number, payload: PayrollEditRequest) {
+  return request<PayrollRecord>(`/payroll/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
 export function getPayrollAutoComponents(
   employeeId: number,
   payMonth: string,

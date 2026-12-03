@@ -159,9 +159,12 @@ public class AttendancePolicyService {
             record.setSessionStartedAt(null);
             record.setClosedWorkMinutes(day.closedWorkMinutes());
             record.setBreakMinutes(day.breakMinutes());
-            record.setWorkMinutes(record.isManualLunch() ? day.closedWorkMinutes()
-                    : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
-            record.setOvertimeMinutes(Math.max(0, record.getWorkMinutes() - AttendanceRules.WORK_MINUTES));
+            int totalWorkedMinutes = record.isManualLunch()
+                    ? day.closedWorkMinutes()
+                    : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes());
+
+            record.setWorkMinutes(Math.min(AttendanceRules.WORK_MINUTES, totalWorkedMinutes));
+            record.setOvertimeMinutes(Math.max(0, totalWorkedMinutes - AttendanceRules.WORK_MINUTES));
             record.setAttendanceStatus("CLOSED");
         } catch (IllegalStateException ex) {
             if (record.getCheckOutTime() == null) {

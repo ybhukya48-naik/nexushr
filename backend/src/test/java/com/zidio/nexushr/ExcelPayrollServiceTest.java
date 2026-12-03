@@ -33,6 +33,7 @@ class ExcelPayrollServiceTest {
     @Test
     void importActualPayrollWorkbook() throws Exception {
 
+        assumeTrue(Boolean.getBoolean("run.actualPayrollWorkbook"), "Set -Drun.actualPayrollWorkbook=true to run this local workbook integration test");
         String filePath = "GGEA-CYOND-SALARIES-2026.xlsx";
         assumeTrue(Files.exists(Path.of(filePath)), "Local salary workbook is not part of the repository");
 

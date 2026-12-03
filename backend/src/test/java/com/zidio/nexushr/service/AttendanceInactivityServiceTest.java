@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -99,5 +100,51 @@ class AttendanceInactivityServiceTest {
                         AttendanceRules.sessionMinutes(yesterday.atTime(10, 15, 21), yesterday.atTime(10, 15, 21).plusHours(4)),
                         0));
         assertThat(stillWorking.getCheckOutTime()).isNull();
+    }
+
+    @Test
+    void closeExpiredOpenSessions_appliesScheduledLogoutDeadline() {
+        Employee employee = new Employee();
+        employee.setId(8L);
+        employee.setFullName("Test Employee");
+
+        LocalDate date = LocalDate.of(2026, 12, 2);
+        LocalDateTime checkIn = date.atTime(10, 0);
+        LocalDateTime lastActivity = date.atTime(18, 55);
+        LocalDateTime schedulerTime = date.atTime(19, 1);
+
+        AttendanceRecord record = new AttendanceRecord();
+        record.setId(3L);
+        record.setEmployee(employee);
+        record.setAttendanceDate(date);
+        record.setCheckInTime(checkIn);
+        record.setSessionStartedAt(lastActivity);
+        record.setLastActivityAt(lastActivity);
+        record.setAttendanceStatus("OPEN");
+        record.setClosedWorkMinutes(475);
+        record.setBreakMinutes(0);
+
+        when(attendanceRepository.findOpenRecordIds()).thenReturn(List.of(3L));
+        when(attendanceRepository.lockById(3L)).thenReturn(Optional.of(record));
+        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(any(), any(), any()))
+                .thenReturn(List.of());
+        when(notificationRepository.existsByEmployeeIdAndNotificationTypeAndMessageContaining(
+                any(), any(NotificationType.class), any())).thenReturn(true);
+
+        AttendancePolicyService policy = new AttendancePolicyService(
+                attendanceRepository, auditRepository, selfieRepository, employeeRepository);
+        AttendanceInactivityService service = new AttendanceInactivityService(
+                employeeRepository,
+                attendanceRepository,
+                notificationRepository,
+                notificationService,
+                policy);
+
+        service.closeExpiredOpenSessions(schedulerTime);
+
+        assertThat(record.getCheckOutTime()).isEqualTo(date.atTime(19, 0));
+        assertThat(record.getAttendanceStatus()).isEqualTo("CLOSED");
+        assertThat(record.getWorkMinutes()).isEqualTo(AttendanceRules.WORK_MINUTES);
+        assertThat(record.getOvertimeMinutes()).isZero();
     }
 }

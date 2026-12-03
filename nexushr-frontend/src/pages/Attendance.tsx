@@ -1,4 +1,4 @@
-﻿import { isCompanyMatch } from "../utils/company";
+import { isCompanyMatch } from "../utils/company";
 import { getWorkspaceCompany } from "../utils/workspace";
 import { API_BASE, clearWebsiteSession } from "../api";
 import { useEffect, useState } from "react";
@@ -766,6 +766,7 @@ export default function Attendance() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [metrics, setMetrics] = useState<AttendanceMetrics | null>(null);
   const [employees, setEmployees] = useState<EmployeeResponse[]>([]);
+  const [selfEmployee, setSelfEmployee] = useState<EmployeeResponse | null>(null);
   const [selectedCompany, setSelectedCompany] = useState<string>(
     () => getWorkspaceCompany() ?? "CYOND",
   );
@@ -800,27 +801,19 @@ export default function Attendance() {
 
   const today = getLocalDate();
 
-  const currentEmployee = employees.find((employee) => {
-    const employeeCode = employee.employeeCode?.trim().toLowerCase() ?? "";
-    const email = employee.email?.trim().toLowerCase() ?? "";
-    const fullName = employee.fullName?.trim().toLowerCase() ?? "";
-    const roleType = employee.roleType?.trim().toUpperCase() ?? "";
-
+  const currentEmployee = selfEmployee ?? employees.find((employee) => {
+    const username = currentUsername;
     const identityMatches =
-      employeeCode === currentUsername ||
-      email === currentUsername ||
-      fullName === currentUsername;
-
-    const roleMatches =
-      !currentRole || roleType === currentRole;
-
-    return Boolean(employee.active) && identityMatches && roleMatches;
+      employee.employeeCode?.trim().toLowerCase() === username ||
+      employee.email?.trim().toLowerCase() === username ||
+      employee.fullName?.trim().toLowerCase() === username;
+    return Boolean(employee.active) && identityMatches;
   });
 
   // Management users must explicitly select an employee before using
   // Check In / Check Out. "All employees" remains a view-only filter.
   const isManagementRole = ["ADMIN", "HR", "SUPER_ADMIN"].includes(currentRole);
-  const canPunch = currentRole === "EMPLOYEE";
+  const canPunch = ["EMPLOYEE", "MANAGER", "HR", "ADMIN"].includes(currentRole);
   const siteVisitor = Boolean(currentEmployee?.siteVisitor);
   const officePunchAllowed = isWindowsComputer() || siteVisitor;
   const historyEmployeeId = isManagementRole
@@ -858,15 +851,9 @@ export default function Attendance() {
       isCompanyMatch(record.employee.companyCode, selectedCompany),
   );
 
-  const actionEmployee = isManagementRole
-    ? selectedEmployee
-      ? employees.find(
-          (employee) =>
-            employee.active === true &&
-            String(employee.id) === String(selectedEmployee),
-        )
-      : undefined
-    : currentEmployee;
+  // Punch actions always apply to the authenticated user's own account.
+  // Management employee selection remains a view-only filter.
+  const actionEmployee = currentEmployee;
 
   // Check In / Check Out are today-only operations, so their button state
   // must always come from today's attendance record.
@@ -950,6 +937,7 @@ export default function Attendance() {
       setMessage("");
     }
     setAttendanceLoaded(false);
+    setSelfEmployee(null);
 
     try {
       const isManagementRole = ["ADMIN", "SUPER_ADMIN", "HR"].includes(
@@ -961,6 +949,7 @@ export default function Attendance() {
         // resolve the authenticated employee through /employees/me,
         // then load only that employee's attendance records.
         const me = await getCurrentEmployee();
+        setSelfEmployee(me);
 
         const employeeRecords = await getEmployeeAttendance(me.id);
         writeDashboardSnapshot(me, employeeRecords);
@@ -1009,11 +998,12 @@ export default function Attendance() {
       }
 
       // Management workflow remains unchanged.
-      const [recordsResult, metricsResult, employeesResult] =
+      const [recordsResult, metricsResult, employeesResult, selfResult] =
         await Promise.allSettled([
           getAttendanceByDate(date),
           getAttendanceMetrics(date),
           getEmployees(),
+          getCurrentEmployee(),
         ]);
 
       let recordsData: AttendanceRecord[] = [];
@@ -1030,7 +1020,43 @@ export default function Attendance() {
 
       if (employeesResult.status === "fulfilled") {
         employeesData = employeesResult.value;
-        setEmployees(employeesData);
+      }
+
+      if (selfResult.status === "fulfilled") {
+        const selfEmployee = selfResult.value;
+        setSelfEmployee(selfEmployee);
+
+        if (!employeesData.some(
+          (employee) => String(employee.id) === String(selfEmployee.id)
+        )) {
+          employeesData = [...employeesData, selfEmployee];
+        }
+
+        try {
+          const selfRecords = await getEmployeeAttendance(selfEmployee.id);
+          const ownDateRecord = selfRecords.find(
+            (record) =>
+              normalizeAttendanceDate(record.attendanceDate) === normalizeAttendanceDate(date)
+          );
+
+          if (
+            ownDateRecord &&
+            !recordsData.some(
+              (record) =>
+                String(record.employee.id) === String(selfEmployee.id) &&
+                normalizeAttendanceDate(record.attendanceDate) === normalizeAttendanceDate(date)
+            )
+          ) {
+            recordsData = [...recordsData, ownDateRecord];
+          }
+        } catch (selfAttendanceError) {
+          console.warn("Could not load own attendance action state.", selfAttendanceError);
+        }
+      }
+
+      setEmployees(employeesData);
+      if (recordsResult.status === "fulfilled") {
+        setRecords(recordsData);
       }
 
       if (metricsResult.status === "fulfilled") {

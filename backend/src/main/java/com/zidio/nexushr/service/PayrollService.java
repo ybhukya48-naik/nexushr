@@ -17,6 +17,7 @@ import com.zidio.nexushr.repository.LeaveRequestRepository;
 import com.zidio.nexushr.domain.LeaveStatus;
 import com.zidio.nexushr.web.dto.PayrollAutoComponentsResponse;
 import com.zidio.nexushr.web.dto.PayrollRequest;
+import com.zidio.nexushr.web.dto.PayrollEditRequest;
 import com.zidio.nexushr.web.dto.PayslipResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -169,9 +170,14 @@ public class PayrollService {
                 request.getPayMonth(),
                 monthlyCtc
         );
+        boolean autoFromAttendance = !Boolean.FALSE.equals(request.getAutoFromAttendance());
+        int eligibleMinutes = autoFromAttendance
+                ? hours.payableWorkedMinutes() + hours.paidLeaveMinutes()
+                : hours.expectedWorkMinutes();
+
         CtcSalarySplit.Parts parts = CtcSalarySplit.split(
                 monthlyCtc,
-                hours.payableWorkedMinutes() + hours.paidLeaveMinutes(),
+                eligibleMinutes,
                 hours.expectedWorkMinutes()
         );
         BigDecimal basicSalary = parts.basic();
@@ -194,11 +200,16 @@ public class PayrollService {
                 .add(incentives)
                 .setScale(2, RoundingMode.HALF_UP);
 
+        BigDecimal leaveDeduction = autoFromAttendance
+                ? ZERO.setScale(2, RoundingMode.HALF_UP)
+                : hours.unpaidLeaveDeduction();
+
         BigDecimal deductions = taxAmount
                 .add(pf)
                 .add(esi)
                 .add(professionalTax)
                 .add(otherDeductions)
+                .add(leaveDeduction)
                 .setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal netSalary = grossSalary
@@ -238,7 +249,7 @@ public class PayrollService {
         payrollRecord.setPf(pf);
         payrollRecord.setEsi(esi);
         payrollRecord.setPt(professionalTax);
-        payrollRecord.setLeaveDeduction(ZERO.setScale(2, RoundingMode.HALF_UP));
+        payrollRecord.setLeaveDeduction(leaveDeduction);
         payrollRecord.setOtherDeductions(otherDeductions);
 
         payrollRecord.setDeductions(deductions);
@@ -254,6 +265,98 @@ public class PayrollService {
         return payrollRepository.save(payrollRecord);
     }
 
+    public PayrollRecord updateManual(Long id, PayrollEditRequest request) {
+
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Salary edit details are required"
+            );
+        }
+
+        PayrollRecord payroll = findById(id);
+
+        if (payroll.getStatus() == PayrollStatus.PAID) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Paid payroll records cannot be edited"
+            );
+        }
+
+        validateRequestAmount("Basic salary", request.basicSalary());
+        validateRequestAmount("HRA", request.hra());
+        validateRequestAmount("Conveyance", request.conveyance());
+        validateRequestAmount("Medical", request.medical());
+        validateRequestAmount("Other allowance", request.otherAllowance());
+        validateRequestAmount("Bonus", request.bonus());
+        validateRequestAmount("PF", request.pf());
+        validateRequestAmount("ESI", request.esi());
+        validateRequestAmount("Professional tax", request.pt());
+        validateRequestAmount("TDS", request.tds());
+        validateRequestAmount("Leave deduction", request.leaveDeduction());
+        validateRequestAmount("Other deductions", request.otherDeductions());
+
+        BigDecimal basic = amount(request.basicSalary());
+        BigDecimal hra = amount(request.hra());
+        BigDecimal conveyance = amount(request.conveyance());
+        BigDecimal medical = amount(request.medical());
+        BigDecimal otherAllowance = amount(request.otherAllowance());
+        BigDecimal bonus = amount(request.bonus());
+
+        BigDecimal pf = amount(request.pf());
+        BigDecimal esi = amount(request.esi());
+        BigDecimal pt = amount(request.pt());
+        BigDecimal tds = amount(request.tds());
+        BigDecimal leaveDeduction = amount(request.leaveDeduction());
+        BigDecimal otherDeductions = amount(request.otherDeductions());
+
+        BigDecimal earnedGross = basic
+                .add(hra)
+                .add(conveyance)
+                .add(medical)
+                .add(otherAllowance);
+
+        BigDecimal gross = earnedGross.add(bonus);
+
+        BigDecimal deductions = pf
+                .add(esi)
+                .add(pt)
+                .add(tds)
+                .add(leaveDeduction)
+                .add(otherDeductions);
+
+        BigDecimal net = gross.subtract(deductions);
+
+        if (net.compareTo(ZERO) < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Total deductions cannot exceed total earnings"
+            );
+        }
+
+        payroll.setBasicSalary(basic);
+        payroll.setHra(hra);
+        payroll.setConveyance(conveyance);
+        payroll.setMedical(medical);
+        payroll.setOthers(otherAllowance);
+        payroll.setBonus(bonus);
+
+        payroll.setPf(pf);
+        payroll.setEsi(esi);
+        payroll.setPt(pt);
+        payroll.setTaxAmount(tds);
+        payroll.setLeaveDeduction(leaveDeduction);
+        payroll.setOtherDeductions(otherDeductions);
+
+        payroll.setEarnedGross(earnedGross);
+        payroll.setGrossSalary(gross);
+        payroll.setDeductions(deductions);
+        payroll.setNetSalary(net);
+
+        payroll.setStatus(PayrollStatus.GENERATED);
+
+        return payrollRepository.save(payroll);
+    }
     @Transactional(readOnly = true)
     public PayrollAutoComponentsResponse autoComponents(
             Long employeeId,
@@ -512,6 +615,17 @@ public class PayrollService {
         int paidLeaveMinutes = casualLeave.creditedMinutes();
         int shortfallMinutes = Math.max(0, expectedWorkMinutes - payableWorkedMinutes - paidLeaveMinutes);
 
+        int unpaidLeaveMinutes = calculateUnpaidLeaveMinutes(employee, payMonth);
+
+        BigDecimal unpaidLeaveDeduction = expectedWorkMinutes > 0
+                ? basicSalary.divide(
+                        BigDecimal.valueOf(expectedWorkMinutes),
+                        8,
+                        RoundingMode.HALF_UP)
+                        .multiply(BigDecimal.valueOf(unpaidLeaveMinutes))
+                        .setScale(2, RoundingMode.HALF_UP)
+                : ZERO.setScale(2, RoundingMode.HALF_UP);
+
         if (expectedWorkMinutes <= 0) {
             return new PayrollAutoComponentsResponse(
                     employee.getId(),
@@ -528,7 +642,9 @@ public class PayrollService {
                     0,
                     overtimeMinutes,
                     ZERO.setScale(2, RoundingMode.HALF_UP),
-                    ZERO.setScale(2, RoundingMode.HALF_UP)
+                    ZERO.setScale(2, RoundingMode.HALF_UP),
+                    unpaidLeaveMinutes,
+                    unpaidLeaveDeduction
             );
         }
 
@@ -557,7 +673,9 @@ public class PayrollService {
                 shortfallMinutes,
                 overtimeMinutes,
                 leaveDeduction,
-                overtimeAmount
+                overtimeAmount,
+                unpaidLeaveMinutes,
+                unpaidLeaveDeduction
         );
     }
 
@@ -584,6 +702,46 @@ public class PayrollService {
         return businessDays;
     }
 
+    private int calculateUnpaidLeaveMinutes(Employee employee, String payMonth) {
+        YearMonth month = YearMonth.parse(payMonth);
+        LocalDate startDate = month.atDay(1);
+        LocalDate endDate = month.atEndOfMonth();
+
+        LocalDate effectiveStart = employee.getJoiningDate() != null
+                && employee.getJoiningDate().isAfter(startDate)
+                ? employee.getJoiningDate()
+                : startDate;
+
+        if (effectiveStart.isAfter(endDate)) {
+            return 0;
+        }
+
+        String companyCode = employee.getCompany() == null
+                ? ""
+                : employee.getCompany().getCode();
+
+        boolean gorle = HoursPayPolicy.gorle(companyCode);
+        Set<LocalDate> holidays = holidayDates(
+                effectiveStart, endDate, companyCode);
+
+        List<AttendanceRecord> records = attendanceRepository
+                .findByEmployee_IdAndAttendanceDateBetween(
+                        employee.getId(), effectiveStart, endDate);
+
+        List<com.zidio.nexushr.domain.LeaveRequest> approvedLeaves =
+                leaveRequestRepository.findByEmployee_IdAndStatus(
+                        employee.getId(), LeaveStatus.APPROVED);
+
+        return UnpaidLeaveCalculator.calculate(
+                approvedLeaves,
+                records,
+                effectiveStart,
+                endDate,
+                gorle,
+                holidays,
+                java.time.LocalDateTime.now(
+                        java.time.ZoneId.of("Asia/Kolkata")));
+    }
     private Set<LocalDate> holidayDates(LocalDate start, LocalDate end, String companyCode) {
         if (companyHolidayRepository == null) {
             return Set.of();

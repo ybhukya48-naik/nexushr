@@ -143,7 +143,10 @@ public final class AttendanceRules {
         if (checkIn == null) {
             return null;
         }
-        return checkIn.plusMinutes(PRESENCE_MINUTES);
+        LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
+        LocalDateTime maximumDeadline = checkIn.toLocalDate().atTime(19, 30);
+        return nineHourDeadline.isBefore(maximumDeadline)
+                ? nineHourDeadline : maximumDeadline;
     }
 
     /** The person is still at the computer after the 9 hours, so extra time can be checked out manually. */
