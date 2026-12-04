@@ -487,8 +487,8 @@ public class PayrollPdfService {
                     salaryTable,
                     "Incentives",
                     money(payroll.getBonus()),
-                    "",
-                    ""
+                    "Leave Deduction",
+                    money(payroll.getLeaveDeduction())
             );
 
             addSalaryPair(

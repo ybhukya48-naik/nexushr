@@ -778,35 +778,35 @@ export default function Payroll() {
                   <h3>Earnings</h3>
                   <label>
                     Basic
-                    <input min="0" type="number" step="0.01"
+                    <input min="0" type={isEditing ? "number" : "text"} step="0.01"
                       value={isEditing ? basicSalary : shown(basicAmount)}
                       readOnly={!isEditing}
                       onChange={(event) => setBasicSalary(event.target.value)} />
                   </label>
                   <label>
                     HRA
-                    <input min="0" type="number" step="0.01"
+                    <input min="0" type={isEditing ? "number" : "text"} step="0.01"
                       value={isEditing ? hra : shown(hraAmount)}
                       readOnly={!isEditing}
                       onChange={(event) => setHra(event.target.value)} />
                   </label>
                   <label>
                     Conveyance
-                    <input min="0" type="number" step="0.01"
+                    <input min="0" type={isEditing ? "number" : "text"} step="0.01"
                       value={isEditing ? conveyance : shown(conveyanceAmount)}
                       readOnly={!isEditing}
                       onChange={(event) => setConveyance(event.target.value)} />
                   </label>
                   <label>
                     Medical
-                    <input min="0" type="number" step="0.01"
+                    <input min="0" type={isEditing ? "number" : "text"} step="0.01"
                       value={isEditing ? medical : shown(medicalAmount)}
                       readOnly={!isEditing}
                       onChange={(event) => setMedical(event.target.value)} />
                   </label>
                   <label>
                     Other allowance
-                    <input min="0" type="number" step="0.01"
+                    <input min="0" type={isEditing ? "number" : "text"} step="0.01"
                       value={isEditing ? otherAllowance : shown(otherAllowanceAmount)}
                       readOnly={!isEditing}
                       onChange={(event) => setOtherAllowance(event.target.value)} />
