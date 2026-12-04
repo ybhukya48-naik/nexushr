@@ -10,7 +10,6 @@ import com.zidio.nexushr.repository.EmployeeRepository;
 import com.zidio.nexushr.security.JwtTokenService;
 import com.zidio.nexushr.service.EmployeeService;
 import com.zidio.nexushr.service.ExcelPayrollService;
-import com.zidio.nexushr.service.email.ResendEmailService;
 import com.zidio.nexushr.web.dto.AuthDtos;
 import com.zidio.nexushr.web.dto.RegisterRequest;
 import org.slf4j.Logger;
@@ -19,7 +18,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -44,7 +42,6 @@ public class AuthController {
     private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmployeeService employeeService;
-    private final ResendEmailService resendEmailService;
 
     @Value("${app.auth.demo-users-enabled:false}")
     private boolean demoUsersEnabled;
@@ -54,15 +51,13 @@ public class AuthController {
             EmployeeRepository employeeRepository,
             CompanyRepository companyRepository,
             PasswordEncoder passwordEncoder,
-            EmployeeService employeeService,
-            ResendEmailService resendEmailService) {
+            EmployeeService employeeService) {
 
         this.jwtTokenService = jwtTokenService;
         this.employeeRepository = employeeRepository;
         this.companyRepository = companyRepository;
         this.passwordEncoder = passwordEncoder;
         this.employeeService = employeeService;
-        this.resendEmailService = resendEmailService;
     }
 
     @PostMapping("/register")
@@ -406,65 +401,17 @@ public class AuthController {
         try {
             String email = request == null ? "" : request.email();
             Employee employee = employeeService.findAccountForPasswordHelp(email);
-            employeeService.requirePasswordMayChange(employee);
-            String temporary = employeeService.newSignInPassword();
-            boolean gorle = employee.getCompany() != null
-                    && "GORLE".equalsIgnoreCase(employee.getCompany().getCode());
-            String body = """
-                    Your NexusHR password was reset.
 
-                    Sign in with your saved employee email and the password below. The site will then ask you to set a new password.
+            employeeService.resetPasswordAndEmail(employee.getId());
 
-                    Password: %s
-
-                    Sign in: %s
-                    """.formatted(temporary, signInLink(employee.getRoleType(), gorle));
-            try {
-                String sent = resendEmailService.sendTextEmail(
-                        employee.getEmail(),
-                        "Your NexusHR sign-in password",
-                        body);
-                if ("skipped".equals(sent)) {
-                    return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
-                            "message", "Password email is not set up yet."
-                    ));
-                }
-            } catch (RestClientResponseException ex) {
-                log.error("PASSWORD_EMAIL_FAILED status={}", ex.getStatusCode().value());
-                String detail = ex.getResponseBodyAsString();
-                String message = detail != null && (detail.contains("testing") || detail.contains("domain"))
-                        ? "The password email could not be sent yet. The mail service still needs the company domain verified."
-                        : "The password email could not be sent. Try again.";
-                return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("message", message));
-            } catch (RuntimeException ex) {
-                log.error("PASSWORD_EMAIL_FAILED", ex);
-                return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
-                        "message", "The password email could not be sent. Try again."
-                ));
-            }
-            employeeService.storeEmailedPassword(employee.getId(), temporary);
             return ResponseEntity.ok(Map.of(
-                    "message", "A new sign-in password was sent to " + employee.getEmail() + ". Use it to sign in with this email.",
+                    "message", "A unique temporary password has been emailed to your registered email address.",
                     "email", employee.getEmail(),
                     "employeeCode", employee.getEmployeeCode() == null ? "" : employee.getEmployeeCode()
             ));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
-    }
-
-    private static String signInLink(RoleType role, boolean gorle) {
-        String host = gorle ? "https://hr.gorlegroup.com" : "https://hr.cyond.com";
-        if (role == RoleType.ADMIN || role == RoleType.SUPER_ADMIN) {
-            return host + "/admin-login";
-        }
-        if (role == RoleType.HR) {
-            return host + "/login";
-        }
-        if (role == RoleType.MANAGER) {
-            return host + "/manager-login";
-        }
-        return host + "/employee-login";
     }
 
     @PostMapping("/create-password")
@@ -538,4 +485,3 @@ public class AuthController {
                 "attendance", "kept");
     }
 }
-

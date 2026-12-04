@@ -2,6 +2,7 @@ package com.zidio.nexushr.service;
 
 import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
 import org.apache.poi.openxml4j.opc.OPCPackage;
+import org.apache.poi.openxml4j.opc.PackageAccess;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.util.XMLHelper;
@@ -61,7 +62,7 @@ public final class CachedXlsx {
 
     public static List<String> sheetNames(Path path) throws IOException {
         ZipSecureFile.setMinInflateRatio(0.001);
-        try (OPCPackage pkg = OPCPackage.open(path.toFile())) {
+        try (OPCPackage pkg = OPCPackage.open(path.toFile(), PackageAccess.READ)) {
             XSSFReader reader = new XSSFReader(pkg);
             XSSFReader.SheetIterator sheets = (XSSFReader.SheetIterator) reader.getSheetsData();
             List<String> names = new ArrayList<>();
@@ -78,7 +79,7 @@ public final class CachedXlsx {
 
     public static List<XlsxSheet> read(Path path, SheetPlan plan) throws IOException {
         ZipSecureFile.setMinInflateRatio(0.001);
-        try (OPCPackage pkg = OPCPackage.open(path.toFile())) {
+        try (OPCPackage pkg = OPCPackage.open(path.toFile(), PackageAccess.READ)) {
             ReadOnlySharedStringsTable strings = new ReadOnlySharedStringsTable(pkg, false);
             XSSFReader reader = new XSSFReader(pkg);
             StylesTable styles = reader.getStylesTable();

@@ -504,6 +504,77 @@ class EmployeeServiceTest {
     }
 
     @Test
+    void resetPasswordAndEmail_sendsUniqueTemporaryPasswordBeforeSavingIt() {
+        employee.setRoleType(RoleType.EMPLOYEE);
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(resendEmailService.sendTextEmail(
+                eq("alice@example.com"),
+                eq("Your NexusHR temporary password"),
+                anyString()
+        )).thenReturn("email-id");
+        when(passwordEncoder.encode(anyString())).thenReturn("encoded-reset-password");
+
+        employeeService.resetPasswordAndEmail(1L);
+
+        assertThat(employee.getPassword()).isEqualTo("encoded-reset-password");
+        assertThat(employee.isPasswordChangeRequired()).isTrue();
+
+        verify(resendEmailService).sendTextEmail(
+                eq("alice@example.com"),
+                eq("Your NexusHR temporary password"),
+                argThat(body ->
+                        body.contains("Login Email: alice@example.com")
+                                && body.contains("Temporary Password:")
+                                && body.contains("https://hr.cyond.com/employee-login")
+                                && body.contains("create your own new password.")
+                )
+        );
+        verify(passwordEncoder).encode(anyString());
+        verify(employeeRepository).save(employee);
+    }
+
+    @Test
+    void resetPasswordAndEmail_doesNotChangePasswordWhenEmailIsSkipped() {
+        employee.setRoleType(RoleType.EMPLOYEE);
+        String originalPassword = employee.getPassword();
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(resendEmailService.sendTextEmail(
+                anyString(), anyString(), anyString()
+        )).thenReturn("skipped");
+
+        assertThatThrownBy(() -> employeeService.resetPasswordAndEmail(1L))
+                .isInstanceOfSatisfying(
+                        org.springframework.web.server.ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(502)
+                );
+
+        assertThat(employee.getPassword()).isEqualTo(originalPassword);
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(employeeRepository, never()).save(any(Employee.class));
+    }
+
+    @Test
+    void resetPasswordAndEmail_doesNotChangePasswordWhenEmailSendingFails() {
+        employee.setRoleType(RoleType.EMPLOYEE);
+        String originalPassword = employee.getPassword();
+
+        when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));
+        when(resendEmailService.sendTextEmail(
+                anyString(), anyString(), anyString()
+        )).thenThrow(new IllegalStateException("Email provider unavailable"));
+
+        assertThatThrownBy(() -> employeeService.resetPasswordAndEmail(1L))
+                .isInstanceOfSatisfying(
+                        org.springframework.web.server.ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(502)
+                );
+
+        assertThat(employee.getPassword()).isEqualTo(originalPassword);
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(employeeRepository, never()).save(any(Employee.class));
+    }
+    @Test
     void fixedManagementPasswordsCannotBeChanged() {
         employee.setRoleType(RoleType.HR);
         when(employeeRepository.findById(1L)).thenReturn(Optional.of(employee));

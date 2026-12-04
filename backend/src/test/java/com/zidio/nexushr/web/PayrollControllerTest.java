@@ -64,6 +64,7 @@ class PayrollControllerTest {
     void allowPayrollVisibility() {
         lenient().when(authorizationService.canSeeEmployee(any(), any())).thenReturn(true);
         lenient().when(authorizationService.canSeeEmployeeId(any(), any())).thenReturn(true);
+        lenient().when(authorizationService.canViewPayrollEmployee(any(), any())).thenReturn(true);
     }
 
     private Employee testEmployee() {

@@ -587,14 +587,6 @@ export function getManagerTeamReport(month: string) {
   return request<ManagerTeamReport>(`/manager/team-report?month=${encodeURIComponent(month)}`);
 }
 
-export function defaultEmployeePassword(company?: string) {
-  return company === "GORLE" ? "Gorle@1234" : "Cyond@1234";
-}
-
-export function employeeEmailDomain(company?: string) {
-  return company === "GORLE" ? "@gorle.com" : "@cyond.com";
-}
-
 export function changeOwnPassword(password: string) {
   return request<EmployeeResponse>("/employees/me/password", {
     method: "POST",
@@ -610,14 +602,14 @@ export function completeOwnProfile(fullName: string, phone: string, email: strin
 }
 
 export function resetOwnPassword() {
-  return request<{ message: string; temporaryPassword: string }>(
+  return request<{ message: string }>(
     "/employees/me/reset-password",
     { method: "POST" },
   );
 }
 
 export function resetEmployeePassword(id: number) {
-  return request<{ message: string; temporaryPassword: string }>(
+  return request<{ message: string }>(
     `/employees/${id}/reset-password`,
     { method: "POST" },
   );

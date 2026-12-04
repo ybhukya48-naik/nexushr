@@ -1,4 +1,4 @@
-﻿import { isCompanyMatch } from "../utils/company";
+import { isCompanyMatch } from "../utils/company";
 import { getWorkspaceCompany } from "../utils/workspace";
 import "./Dashboard.css";
 import { useEffect, useMemo, useState } from "react";
@@ -6,7 +6,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import type { FormEvent } from "react";
 import {
   createEmployee,
-  defaultEmployeePassword,
   getEmployees,
   resetEmployeePassword,
   updateEmployee,
@@ -554,7 +553,7 @@ export default function Employees() {
     setResetNotice("");
     try {
       const result = await resetEmployeePassword(employee.id);
-      setResetNotice(`${result.message} Temporary password: ${result.temporaryPassword}`);
+      setResetNotice(result.message);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Unable to reset the password.");
     }
@@ -619,7 +618,7 @@ export default function Employees() {
           email,
           phone: "",
           accountNumber: "",
-          password: defaultEmployeePassword(companyCode),
+          password: "",
           roleType: "EMPLOYEE",
           department: form.department.trim() || form.designation.trim(),
           designation: form.designation.trim(),
@@ -643,7 +642,7 @@ export default function Employees() {
       setShowCreateForm(false);
       setEditingEmployeeId(null);
       if (editingEmployeeId === null) {
-        setResetNotice(`Employee added. First password is ${defaultEmployeePassword(companyCode)}. They set a new password, then create their profile.`);
+        setResetNotice("Employee added. A unique temporary password has been emailed to the employee. They must set their own new password after signing in.");
       }
 
       await loadEmployees();
@@ -872,7 +871,7 @@ export default function Employees() {
 
             {editingEmployeeId === null && (
               <p className="employee-password-note">
-                First password is {defaultEmployeePassword(getWorkspaceCompany() ?? "CYOND")}. Enter the employee's own email. The employee sets a new password, then creates the rest of the profile.
+                Enter the employee's registered email. CYOND employees must use their @cyond.com email; GORLE employees must use their personal email. A unique temporary password will be emailed.
               </p>
             )}
 

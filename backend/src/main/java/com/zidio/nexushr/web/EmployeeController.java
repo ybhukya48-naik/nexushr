@@ -109,10 +109,9 @@ public class EmployeeController {
     @PostMapping("/me/reset-password")
     public Map<String, String> resetOwnPassword(Authentication authentication) {
         Long employeeId = requireSelf(authentication);
-        String temporary = employeeService.resetToDefaultPassword(employeeId);
+        employeeService.resetPasswordAndEmail(employeeId);
         return Map.of(
-                "message", "Password reset to the company default. Set a new password now.",
-                "temporaryPassword", temporary
+                "message", "A unique temporary password has been emailed to your registered email address. Set your new password after signing in."
         );
     }
 
@@ -127,10 +126,9 @@ public class EmployeeController {
                     HttpStatus.NOT_FOUND,
                     "Employee not found");
         }
-        String temporary = employeeService.resetToDefaultPassword(id);
+        employeeService.resetPasswordAndEmail(id);
         return Map.of(
-                "message", "Password reset. The employee must set a new password at the next sign-in.",
-                "temporaryPassword", temporary
+                "message", "A unique temporary password has been emailed to the employee's registered email address."
         );
     }
 

@@ -484,9 +484,72 @@ public class EmployeeService {
         return employeeRepository.save(employee);
     }
 
-    public String resetToDefaultPassword(Long id) {
+    public void resetPasswordAndEmail(Long id) {
         Employee employee = findById(id);
-        return applyDefaultPassword(employee);
+        requirePasswordMayChange(employee);
+
+        if (employee.getEmail() == null || employee.getEmail().isBlank()) {
+            throw new IllegalArgumentException("Employee email is not configured");
+        }
+
+        String temporary = newSignInPassword();
+        boolean gorle = employee.getCompany() != null
+                && "GORLE".equalsIgnoreCase(employee.getCompany().getCode());
+
+        String host = gorle
+                ? "https://hr.gorlegroup.com"
+                : "https://hr.cyond.com";
+
+        String signInPath;
+        if (employee.getRoleType() == RoleType.ADMIN
+                || employee.getRoleType() == RoleType.SUPER_ADMIN) {
+            signInPath = "/admin-login";
+        } else if (employee.getRoleType() == RoleType.HR) {
+            signInPath = "/login";
+        } else if (employee.getRoleType() == RoleType.MANAGER) {
+            signInPath = "/manager-login";
+        } else {
+            signInPath = "/employee-login";
+        }
+
+        String emailBody = """
+                Your NexusHR password has been reset.
+
+                Login Email: %s
+                Temporary Password: %s
+
+                Sign in: %s
+
+                After signing in, you must create your own new password.
+                Please keep your password confidential.
+                """.formatted(employee.getEmail(), temporary, host + signInPath);
+
+        try {
+            String result = resendEmailService.sendTextEmail(
+                    employee.getEmail(),
+                    "Your NexusHR temporary password",
+                    emailBody
+            );
+
+            if ("skipped".equalsIgnoreCase(result)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Password reset cancelled because the email service is not configured."
+                );
+            }
+        } catch (ResponseStatusException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Password reset cancelled because the temporary password email could not be sent.",
+                    ex
+            );
+        }
+
+        employee.setPassword(passwordEncoder.encode(temporary));
+        employee.setPasswordChangeRequired(true);
+        employeeRepository.save(employee);
     }
 
     public void setPasswordFromLogin(String email, String currentPassword, String newPassword) {
@@ -495,22 +558,14 @@ public class EmployeeService {
         if (newPassword == null || newPassword.length() < 8) {
             throw new IllegalArgumentException("Password must contain at least 8 characters");
         }
-        String companyCode = companyCode(employee);
-        if (newPassword.equals(CompanyPasswords.initialPassword(companyCode))) {
-            throw new IllegalArgumentException("Choose a password that is not the default password");
-        }
         if (!currentPasswordMatches(employee, currentPassword)) {
             throw new IllegalArgumentException(
-                    "Current password does not match. Use the default password, or reset it first."
+                    "Current password does not match. Request a password reset email if you cannot sign in."
             );
         }
         employee.setPassword(passwordEncoder.encode(newPassword));
         employee.setPasswordChangeRequired(false);
         employeeRepository.save(employee);
-    }
-
-    public String resetPasswordFromLogin(String email) {
-        return applyDefaultPassword(requireStaffAccount(email));
     }
 
     public Employee findAccountForPasswordHelp(String email) {
@@ -567,15 +622,6 @@ public class EmployeeService {
         return role == RoleType.HR || role == RoleType.SUPER_ADMIN;
     }
 
-    private String applyDefaultPassword(Employee employee) {
-        requirePasswordMayChange(employee);
-        String temporary = newSignInPassword();
-        employee.setPassword(passwordEncoder.encode(temporary));
-        employee.setPasswordChangeRequired(true);
-        employeeRepository.save(employee);
-        return temporary;
-    }
-
     private Employee requireStaffAccount(String email) {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Enter your email");
@@ -594,14 +640,18 @@ public class EmployeeService {
 
     private boolean currentPasswordMatches(Employee employee, String rawPassword) {
         String stored = employee.getPassword();
-        String fallback = CompanyPasswords.initialPassword(companyCode(employee));
-        if (stored == null || stored.isBlank() || ExcelPayrollService.UNSET_PASSWORD_HASH.equals(stored)) {
-            return rawPassword != null && rawPassword.equals(fallback);
+
+        if (rawPassword == null
+                || stored == null
+                || stored.isBlank()
+                || ExcelPayrollService.UNSET_PASSWORD_HASH.equals(stored)) {
+            return false;
         }
+
         try {
             return passwordEncoder.matches(rawPassword, stored);
         } catch (RuntimeException ex) {
-            return rawPassword != null && rawPassword.equals(fallback);
+            return false;
         }
     }
 
@@ -647,4 +697,3 @@ public class EmployeeService {
         employeeRepository.deleteById(id);
     }
 }
-

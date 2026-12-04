@@ -10,7 +10,6 @@ import com.zidio.nexushr.service.ExcelPayrollService;
 import com.zidio.nexushr.repository.EmployeeRepository;
 import com.zidio.nexushr.security.JwtTokenService;
 import com.zidio.nexushr.service.EmployeeService;
-import com.zidio.nexushr.service.email.ResendEmailService;
 import com.zidio.nexushr.security.SecurityConfig;
 import com.zidio.nexushr.web.dto.AuthDtos;
 import org.junit.jupiter.api.Test;
@@ -58,8 +57,6 @@ class AuthControllerTest {
     @MockitoBean
     private EmployeeService employeeService;
 
-    @MockitoBean
-    private ResendEmailService resendEmailService;
 
     @Test
     void login_withAdminCredentials_returnsTokenAndAdminRole() throws Exception {
@@ -233,10 +230,9 @@ class AuthControllerTest {
         employee.setEmail("staff@example.com");
         employee.setRoleType(RoleType.EMPLOYEE);
         employee.setPasswordChangeRequired(false);
-        when(employeeService.findAccountForPasswordHelp("staff@example.com")).thenReturn(employee);
-        when(employeeService.newSignInPassword()).thenReturn("Temporary8");
-        when(resendEmailService.sendTextEmail(eq("staff@example.com"), anyString(), anyString()))
-                .thenReturn("sent-id");
+
+        when(employeeService.findAccountForPasswordHelp("staff@example.com"))
+                .thenReturn(employee);
 
         mockMvc.perform(post("/api/v1/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -245,18 +241,27 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("staff@example.com"))
-                .andExpect(jsonPath("$.employeeCode").value("EMP008"));
-        verify(employeeService).storeEmailedPassword(8L, "Temporary8");
+                .andExpect(jsonPath("$.employeeCode").value("EMP008"))
+                .andExpect(jsonPath("$.message").exists());
+
+        verify(employeeService).resetPasswordAndEmail(8L);
     }
 
     @Test
     void resetPassword_fixedHrAccountIsRejectedBeforeEmailIsSent() throws Exception {
         Employee hr = new Employee();
+        hr.setId(9L);
         hr.setRoleType(RoleType.HR);
         hr.setEmail("hr@gorlegroup.com");
-        when(employeeService.findAccountForPasswordHelp("hr@gorlegroup.com")).thenReturn(hr);
-        org.mockito.Mockito.doThrow(new IllegalArgumentException("This management login uses a fixed password. Contact the system owner."))
-                .when(employeeService).requirePasswordMayChange(hr);
+
+        when(employeeService.findAccountForPasswordHelp("hr@gorlegroup.com"))
+                .thenReturn(hr);
+
+        org.mockito.Mockito.doThrow(
+                new IllegalArgumentException(
+                        "This management login uses a fixed password. Contact the system owner."
+                )
+        ).when(employeeService).resetPasswordAndEmail(9L);
 
         mockMvc.perform(post("/api/v1/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -264,8 +269,11 @@ class AuthControllerTest {
                                 {"email":"hr@gorlegroup.com"}
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("This management login uses a fixed password. Contact the system owner."));
-        org.mockito.Mockito.verifyNoInteractions(resendEmailService);
+                .andExpect(jsonPath("$.message").value(
+                        "This management login uses a fixed password. Contact the system owner."
+                ));
+
+        verify(employeeService).resetPasswordAndEmail(9L);
     }
 
     @Test

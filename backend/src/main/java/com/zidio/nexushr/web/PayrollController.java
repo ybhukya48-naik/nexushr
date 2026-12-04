@@ -70,7 +70,9 @@ public class PayrollController {
 
         return payrollService.findAll()
                 .stream()
-                .filter(record -> authorizationService.canSeeEmployee(record.getEmployee(), authentication))
+                .filter(record -> record.getEmployee() != null
+                        && authorizationService.canViewPayrollEmployee(
+                                record.getEmployee().getId(), authentication))
                 .map(PayrollResponse::from)
                 .toList();
     }
@@ -107,7 +109,7 @@ public class PayrollController {
     }
 
         @GetMapping("/auto-components")
-        @PreAuthorize("hasAnyRole('HR','ADMIN','MANAGER')")
+        @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN')")
         public PayrollAutoComponentsResponse autoComponents(
                         @RequestParam Long employeeId,
                         @RequestParam String payMonth,
@@ -150,7 +152,7 @@ public class PayrollController {
     }
 
     @PostMapping("/{id}/payslip/email")
-    @PreAuthorize("hasAnyRole('HR','ADMIN','MANAGER')")
+    @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN')")
     public ResponseEntity<String> emailPayslip(
             @PathVariable Long id) {
 
@@ -299,7 +301,7 @@ public class PayrollController {
     }
 
     @PostMapping("/generate-from-attendance")
-    @PreAuthorize("hasAnyRole('HR','ADMIN','MANAGER')")
+    @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN')")
     public Map<String, Object> generateFromAttendance(
             @RequestParam String payMonth,
             @RequestParam(required = false) String companyCode,
@@ -322,7 +324,7 @@ public class PayrollController {
     }
 
     @PostMapping(value = "/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('HR','ADMIN','MANAGER')")
+    @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN')")
     public ResponseEntity<Map<String, Object>> importExcel(
             @RequestParam("file") MultipartFile file,
             @RequestParam("payMonth") String payMonth,
