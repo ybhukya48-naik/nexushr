@@ -1086,7 +1086,7 @@ export function createPayroll(payroll: PayrollRequest) {
 
 export function updatePayroll(id: number, payload: PayrollEditRequest) {
   return request<PayrollRecord>(`/payroll/${id}`, {
-    method: "PUT",
+    method: "POST",
     body: JSON.stringify(payload),
   });
 }

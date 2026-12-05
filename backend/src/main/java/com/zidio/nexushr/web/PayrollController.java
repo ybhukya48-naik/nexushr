@@ -261,7 +261,7 @@ public class PayrollController {
         );
     }
 
-    @PutMapping("/{id}")
+    @PostMapping("/{id}")
     @PreAuthorize("hasAnyRole('HR','ADMIN','SUPER_ADMIN') and @authorizationService.canAccessPayroll(#id, authentication)")
     public PayrollResponse updateManual(
             @PathVariable Long id,
