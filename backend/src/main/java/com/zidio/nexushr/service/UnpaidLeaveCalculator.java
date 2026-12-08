@@ -56,7 +56,7 @@ public final class UnpaidLeaveCalculator {
                         .thenComparing(LeaveRequest::getEndDate))
                 .toList();
 
-        int casualAllowance = AttendanceRules.WORK_MINUTES * (gorle ? 2 : 1);
+        int casualAllowance = HoursPayPolicy.PAID_WORK_MINUTES * (gorle ? 2 : 1);
         Map<LocalDate, Integer> unpaidByDate = new HashMap<>();
 
         for (LeaveRequest leave : approved) {
@@ -75,8 +75,8 @@ public final class UnpaidLeaveCalculator {
                 }
 
                 int requestedMinutes = leave.isHalfDay()
-                        ? AttendanceRules.HALF_DAY_MINUTES
-                        : AttendanceRules.WORK_MINUTES;
+                        ? HoursPayPolicy.PAYROLL_HALF_DAY_MINUTES
+                        : HoursPayPolicy.PAID_WORK_MINUTES;
 
                 String type = leave.getLeaveType();
                 int unpaidMinutes;
@@ -97,8 +97,8 @@ public final class UnpaidLeaveCalculator {
 
         return unpaidByDate.entrySet().stream()
                 .mapToInt(entry -> Math.max(0,
-                        Math.min(AttendanceRules.WORK_MINUTES, entry.getValue())
-                                - Math.min(AttendanceRules.WORK_MINUTES,
+                        Math.min(HoursPayPolicy.PAID_WORK_MINUTES, entry.getValue())
+                                - Math.min(HoursPayPolicy.PAID_WORK_MINUTES,
                                 workedByDate.getOrDefault(entry.getKey(), 0))))
                 .sum();
     }

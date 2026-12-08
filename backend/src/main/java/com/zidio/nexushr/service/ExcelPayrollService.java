@@ -992,12 +992,12 @@ public class ExcelPayrollService {
         if (employee == null || employee.getId() == null || start == null || end == null || start.isAfter(end)) {
             return 0;
         }
+        java.time.LocalDateTime now =
+                java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
         return attendanceRepository
                 .findByEmployee_IdAndAttendanceDateBetween(employee.getId(), start, end)
                 .stream()
-                .map(AttendanceRecord::getWorkMinutes)
-                .filter(minutes -> minutes != null && minutes > 0)
-                .mapToInt(Integer::intValue)
+                .mapToInt(record -> AttendanceRules.payrollMinutes(record, now))
                 .sum();
     }
 

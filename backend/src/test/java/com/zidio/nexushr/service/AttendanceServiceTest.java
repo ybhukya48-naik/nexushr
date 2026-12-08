@@ -141,7 +141,7 @@ class AttendanceServiceTest {
         attendanceService.checkOut(100L);
         assertThat(today.getWorkMinutes()).isBetween(540, 541);
         assertThat(today.getOvertimeMinutes()).isBetween(60, 61);
-        assertThat(AttendanceRules.payrollMinutes(today, now)).isEqualTo(480);
+        assertThat(AttendanceRules.payrollMinutes(today, now)).isEqualTo(540);
         assertThat(today.getLunchStartedAt()).isNull();
     }
 
@@ -257,7 +257,7 @@ class AttendanceServiceTest {
         attendanceService.generatePayrollFromAttendance("2026-07", "");
         assertThat(saved).hasSize(1);
         assertThat(saved.get(0).getWorkedMinutes()).isZero();
-        assertThat(saved.get(0).getEarnedGross()).isEqualByComparingTo("410.26");
+        assertThat(saved.get(0).getEarnedGross()).isEqualByComparingTo("461.54");
         assertThat(saved.get(0).getCasualLeave()).isEqualByComparingTo("0.5");
     }
 

@@ -196,15 +196,41 @@ public final class AttendanceRules {
     }
 
     public static int payrollMinutes(com.zidio.nexushr.domain.AttendanceRecord record, LocalDateTime now) {
-        if (record.isManualLunch()) {
-            if (record.getAttendanceDate() != null && record.getAttendanceDate().isAfter(now.toLocalDate())) {
-                return 0;
-            }
-            return Math.min(WORK_MINUTES, Math.max(0, record.getWorkMinutes() == null ? 0 : record.getWorkMinutes()));
+        if (record == null || now == null) {
+            return 0;
         }
-        return finishedDayMinutes(record.getCheckInTime(), record.getCheckOutTime(), record.getAttendanceDate(),
-                record.getWorkMinutes() == null ? 0 : record.getWorkMinutes(),
-                record.getBreakMinutes() == null ? 0 : record.getBreakMinutes(), now);
+
+        if (record.getAttendanceDate() != null
+                && record.getAttendanceDate().isAfter(now.toLocalDate())) {
+            return 0;
+        }
+
+        int activeMinutes = Math.max(0,
+                record.getWorkMinutes() == null ? 0 : record.getWorkMinutes());
+        int breakMinutes = Math.max(0,
+                record.getBreakMinutes() == null ? 0 : record.getBreakMinutes());
+
+        if (record.isManualLunch()) {
+            int creditedLunch = Math.min(LUNCH_MINUTES, breakMinutes);
+            return Math.min(PRESENCE_MINUTES, activeMinutes + creditedLunch);
+        }
+
+        LocalDateTime checkIn = record.getCheckInTime();
+        if (checkIn == null) {
+            return 0;
+        }
+
+        LocalDateTime end = record.getCheckOutTime() == null
+                ? now
+                : record.getCheckOutTime();
+
+        LocalDateTime deadline = automaticLogoutAt(checkIn);
+        if (deadline != null && end.isAfter(deadline)) {
+            end = deadline;
+        }
+
+        int attendanceMinutes = sessionMinutes(checkIn, end);
+        return Math.min(PRESENCE_MINUTES, Math.max(0, attendanceMinutes));
     }
 
     /**

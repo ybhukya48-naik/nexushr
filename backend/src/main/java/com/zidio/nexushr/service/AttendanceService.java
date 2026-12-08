@@ -1165,8 +1165,8 @@ public class AttendanceService {
             payroll.setWorkingDays((int) records.stream().filter(r -> r.getCheckInTime() != null).count());
             payroll.setActualHours(BigDecimal.valueOf(workedMinutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
             payroll.setCasualLeave(BigDecimal.valueOf(casualLeave.approvedMinutes())
-                    .divide(BigDecimal.valueOf(AttendanceRules.WORK_MINUTES), 2, RoundingMode.HALF_UP));
-            payroll.setRequiredHours(BigDecimal.valueOf(8));
+                    .divide(BigDecimal.valueOf(HoursPayPolicy.PAID_WORK_MINUTES), 2, RoundingMode.HALF_UP));
+            payroll.setRequiredHours(BigDecimal.valueOf(9));
             payroll.setExpectedWorkMinutes(expectedWorkMinutes);
             payroll.setWorkedMinutes(workedMinutes);
             payroll.setShortfallMinutes(shortfallMinutes);

@@ -241,8 +241,8 @@ public class PayrollService {
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
         payrollRecord.setWorkingDays(hours.presentDays());
         payrollRecord.setCasualLeave(BigDecimal.valueOf(hours.approvedCasualLeaveMinutes())
-                .divide(BigDecimal.valueOf(AttendanceRules.WORK_MINUTES), 2, RoundingMode.HALF_UP));
-        payrollRecord.setRequiredHours(BigDecimal.valueOf(8));
+                .divide(BigDecimal.valueOf(HoursPayPolicy.PAID_WORK_MINUTES), 2, RoundingMode.HALF_UP));
+        payrollRecord.setRequiredHours(BigDecimal.valueOf(9));
 
         payrollRecord.setGrossSalary(grossSalary);
         payrollRecord.setTaxAmount(taxAmount);

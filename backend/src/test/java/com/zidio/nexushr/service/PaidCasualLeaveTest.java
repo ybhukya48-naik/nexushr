@@ -36,7 +36,7 @@ class PaidCasualLeaveTest {
                 leave(4, "CASUAL", LeaveStatus.APPROVED, true),
                 leave(5, "CASUAL", LeaveStatus.APPROVED, false));
         assertThat(PaidCasualLeave.creditedMinutes(leaves, List.of(), start, end, false, Set.of(), now))
-                .isEqualTo(480);
+                .isEqualTo(540);
     }
 
     @Test
@@ -52,8 +52,8 @@ class PaidCasualLeaveTest {
                 leave(3, "CASUAL", LeaveStatus.APPROVED, false));
         PaidCasualLeave.Credit credit = PaidCasualLeave.calculate(leaves, List.of(attendance), start, end,
                 false, Set.of(start), start.withDayOfMonth(2).atTime(23, 0));
-        assertThat(credit.approvedMinutes()).isEqualTo(480);
-        assertThat(credit.creditedMinutes()).isEqualTo(120);
+        assertThat(credit.approvedMinutes()).isEqualTo(540);
+        assertThat(credit.creditedMinutes()).isEqualTo(180);
     }
 
     @Test
@@ -66,6 +66,6 @@ class PaidCasualLeaveTest {
         PaidCasualLeave.Credit credit = PaidCasualLeave.calculate(
                 leaves, List.of(), start, end, true, Set.of(), now);
 
-        assertThat(credit.approvedMinutes()).isEqualTo(960);
-        assertThat(credit.creditedMinutes()).isEqualTo(960);
+        assertThat(credit.approvedMinutes()).isEqualTo(1080);
+        assertThat(credit.creditedMinutes()).isEqualTo(1080);
     }}

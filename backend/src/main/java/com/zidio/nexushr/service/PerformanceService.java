@@ -178,10 +178,10 @@ public class PerformanceService {
                                         : effectiveStart,
                                 calculationEnd);
 
+        java.time.LocalDateTime attendanceNow =
+                java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
         int workedMinutes = attendanceRecords.stream()
-                .map(AttendanceRecord::getWorkMinutes)
-                .filter(value -> value != null && value > 0)
-                .mapToInt(Integer::intValue)
+                .mapToInt(record -> AttendanceRules.payrollMinutes(record, attendanceNow))
                 .sum();
         int deductedMinutes = attendanceRecords.stream()
                 .map(AttendanceRecord::getDeductedMinutes)

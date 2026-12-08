@@ -41,7 +41,7 @@ class UnpaidLeaveCalculatorTest {
                 leave(2, "CASUAL", LeaveStatus.APPROVED, false));
 
         assertThat(calculate(leaves, List.of(), false, Set.of()))
-                .isEqualTo(480);
+                .isEqualTo(540);
     }
 
     @Test
@@ -52,7 +52,7 @@ class UnpaidLeaveCalculatorTest {
                 leave(3, "CASUAL", LeaveStatus.APPROVED, false));
 
         assertThat(calculate(leaves, List.of(), true, Set.of()))
-                .isEqualTo(480);
+                .isEqualTo(540);
     }
 
     @Test
@@ -62,7 +62,7 @@ class UnpaidLeaveCalculatorTest {
                 leave(2, "LOP", LeaveStatus.APPROVED, false));
 
         assertThat(calculate(leaves, List.of(), false, Set.of()))
-                .isEqualTo(960);
+                .isEqualTo(1080);
     }
 
     @Test
@@ -71,7 +71,7 @@ class UnpaidLeaveCalculatorTest {
                 leave(1, "EARNED", LeaveStatus.APPROVED, true));
 
         assertThat(calculate(leaves, List.of(), false, Set.of()))
-                .isEqualTo(240);
+                .isEqualTo(270);
     }
 
     @Test
@@ -85,7 +85,7 @@ class UnpaidLeaveCalculatorTest {
                 leave(1, "EARNED", LeaveStatus.APPROVED, false));
 
         assertThat(calculate(leaves, List.of(attendance), false, Set.of()))
-                .isEqualTo(360);
+                .isEqualTo(420);
     }
 
     @Test

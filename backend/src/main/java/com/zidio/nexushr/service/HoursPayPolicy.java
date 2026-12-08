@@ -13,7 +13,8 @@ import java.util.Set;
 public final class HoursPayPolicy {
 
     public static final int DAY_MINUTES = 9 * 60;
-    public static final int PAID_WORK_MINUTES = AttendanceRules.WORK_MINUTES;
+    public static final int PAID_WORK_MINUTES = DAY_MINUTES;
+    public static final int PAYROLL_HALF_DAY_MINUTES = PAID_WORK_MINUTES / 2;
     /** Standard salary-hour denominator: 26 working days x 9-hour presence. */
     public static final int MONTHLY_SALARY_MINUTES = 26 * DAY_MINUTES;
 
@@ -80,7 +81,7 @@ public final class HoursPayPolicy {
 
     public static int deductibleShortfall(int expectedMinutes, int workedMinutes) {
         int shortfall = Math.max(0, expectedMinutes - Math.max(0, workedMinutes));
-        int forgiven = 2 * AttendanceRules.WORK_MINUTES;
+        int forgiven = 2 * PAID_WORK_MINUTES;
         return Math.max(0, shortfall - forgiven);
     }
 }
