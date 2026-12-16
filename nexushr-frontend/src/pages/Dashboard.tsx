@@ -28,6 +28,7 @@ import {
   dayCountedSeconds,
   dayExtraSeconds,
   formatHoursSeconds,
+  isLunchBreak,
   isWindowsComputer,
   monthDateKeys,
   shownCheckOut,
@@ -45,6 +46,39 @@ const DUTY_CHOICES = [
   { type: "SITE_AFTERNOON", label: "Afternoon site visit" },
   { type: "SITE_EVENING", label: "Evening site visit" },
 ] as const;
+
+const TEAM_ORDER = [
+  "HR",
+  "TEAM-A",
+  "TEAM-B",
+  "TEAM-D",
+  "TEAM-E",
+  "TEAM-G",
+  "Architecture",
+  "Admin",
+  "Operations",
+  "Sales",
+  "Software",
+  "Technical",
+];
+
+function teamGroups(people: EmployeeResponse[]) {
+  const groups = new Map<string, EmployeeResponse[]>();
+  for (const person of people) {
+    const name = person.department?.trim() || "Team";
+    const rows = groups.get(name) ?? [];
+    rows.push(person);
+    groups.set(name, rows);
+  }
+  return [...groups.entries()].sort(([left], [right]) => {
+    const leftAt = TEAM_ORDER.indexOf(left);
+    const rightAt = TEAM_ORDER.indexOf(right);
+    if (leftAt === -1 && rightAt === -1) return left.localeCompare(right);
+    if (leftAt === -1) return 1;
+    if (rightAt === -1) return -1;
+    return leftAt - rightAt;
+  });
+}
 
 function dutyName(value?: string) {
   return DUTY_CHOICES.find((choice) => choice.type === value)?.label || "Leave";
@@ -200,6 +234,7 @@ export default function Dashboard() {
   const [pickedRows, setPickedRows] = useState<AttendanceRecord[]>([]);
   const [pickedLoading, setPickedLoading] = useState(false);
   const [showAllDays, setShowAllDays] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(true);
 
   useEffect(() => {
     if (!me) return;
@@ -403,12 +438,16 @@ export default function Dashboard() {
     && row.employee
     && row.attendanceStatus !== "INACTIVE",
   );
-  const noLunchLogin = todayRows.filter((row) =>
+  const onLunchPeople = todayRows.filter((row) =>
     row.checkInTime
     && row.employee
     && !row.employee.siteVisitor
-    && row.attendanceStatus !== "INACTIVE"
-    && (row.breakMinutes ?? 0) < 1,
+    && row.attendanceStatus === "LUNCH",
+  );
+  const idleCheckedOut = todayRows.filter((row) =>
+    row.checkInTime
+    && row.employee
+    && row.attendanceStatus === "IDLE",
   );
   const windowsPunch = isWindowsComputer();
   const late = todayRows.filter((row) => row.lateWarning || (row.lateArrivalMinutes ?? 0) > 0).length;
@@ -433,7 +472,15 @@ export default function Dashboard() {
     }
     const minutes = clockedWorkMinutes(row, clockNow);
     const checkOut = shownCheckOut(row);
-    return `Check in ${clock(row.checkInTime)} · ${checkOut ? `Check out ${clock(checkOut)}` : "Still in"} · ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    const state = row.attendanceStatus === "LUNCH"
+      ? `On lunch ${clock(checkOut)}`
+      : row.attendanceStatus === "IDLE"
+        ? `Idle checkout ${clock(checkOut)}`
+        : checkOut
+          ? `Check out ${clock(checkOut)}`
+          : "Still in";
+    const extra = dayExtraSeconds(row, clockNow);
+    return `Check in ${clock(row.checkInTime)} · ${state} · ${Math.floor(minutes / 60)}h ${minutes % 60}m${extra > 0 ? ` · Extra ${formatHoursSeconds(extra)}` : ""}`;
   }
   const idleWarnings = todayRows.filter((row) => row.yellowFlag).length;
   const maxPresent = Math.max(1, ...week.map((day) => day.present));
@@ -441,8 +488,13 @@ export default function Dashboard() {
   const displayName = me?.fullName || localStorage.getItem("nexushr_user") || "there";
   const myRecord = selfRecord ?? todayRows.find((row) => row.employee?.id === me?.id);
   const selfOpen = Boolean(myRecord?.checkInTime && !myRecord?.checkOutTime);
-  const selfOut = Boolean(myRecord?.lunchStartedAt);
-  const lunchStarted = selfOut ? new Date(String(myRecord?.lunchStartedAt)).getTime() : 0;
+  const selfOut = Boolean(myRecord?.checkOutTime);
+  const idleOut = myRecord?.attendanceStatus === "IDLE" && selfOut;
+  const onLunch = isLunchBreak(myRecord, clockNow);
+  const finishedDay = selfOut && !onLunch && !idleOut;
+  const dayFull = dayCountedSeconds(myRecord, clockNow) >= 9 * 60 * 60;
+  const extraSeconds = dayExtraSeconds(myRecord, clockNow);
+  const lunchStarted = onLunch ? new Date(String(myRecord?.checkOutTime)).getTime() : 0;
   const lunchSeconds = lunchStarted ? Math.max(0, Math.floor((clockNow.getTime() - lunchStarted) / 1000)) : 0;
   const workSeconds = dayCountedSeconds(myRecord, clockNow) + dayExtraSeconds(myRecord, clockNow);
   const selfMonthPrefix = todayIso().slice(0, 7);
@@ -512,6 +564,8 @@ export default function Dashboard() {
     }
   }
 
+
+
   const selectedSlip = payrollRows.find((row) => String(row.id) === payslipId) ?? null;
 
   async function downloadSelectedPayslip() {
@@ -562,7 +616,7 @@ export default function Dashboard() {
       <header className="hr-home-head">
         <div>
           <p className="eyebrow">Operations · {company === "GORLE" ? "Gorle Group" : "CYOND"}</p>
-          <h2 title="A day is 9 hours from check-in: 8 hours of work and 1 flexible lunch hour. Three idle warnings cut half a day.">
+          <h2 title="A day is 9 hours. Check out does not start lunch. Start lunch is manual. Desktop idle over 30 minutes checks out. Three idle warnings cut half a day.">
             Good day, {displayName}
           </h2>
           <p>As of {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · live workforce view</p>
@@ -593,6 +647,11 @@ export default function Dashboard() {
           <strong>{activePeople.length}</strong>
           <em>{company === "GORLE" ? "Gorle Group employees" : "CYOND employees"}</em>
         </button>
+        <button type="button" onClick={() => setTeamOpen((open) => !open)}>
+          <span>Teams</span>
+          <strong>{teamGroups(activePeople).length}</strong>
+          <em>{teamOpen ? "Hide teams" : "View teams"}</em>
+        </button>
         <button type="button" onClick={() => navigate("/attendance")}>
           <span>Present</span>
           <strong>{present.length}</strong>
@@ -619,6 +678,45 @@ export default function Dashboard() {
           <em>after 10:15</em>
         </button>
       </section>
+
+      {teamOpen && (
+        <section className="hr-card" id="hr-teams">
+          <div className="hr-card-title">
+            <h3>Teams</h3>
+            <button type="button" onClick={() => navigate("/employees")}>Open directory</button>
+          </div>
+          <p className="hr-empty">
+            {company === "GORLE" ? "Gorle Group" : "CYOND"} teams by department. Click a name to open that person’s month.
+          </p>
+          {activePeople.length === 0 ? (
+            <p className="hr-empty">No employees in this company.</p>
+          ) : (
+            <div className="team-board">
+              {teamGroups(activePeople).map(([department, members]) => (
+                <article key={department} className="team-card">
+                  <h3>{department}</h3>
+                  <ul>
+                    {members.map((person) => (
+                      <li key={person.id}>
+                        <button type="button" className="table-action" onClick={() => openEmployeeMonth(person.id)}>
+                          <strong>{person.fullName}</strong>
+                        </button>
+                        <span>
+                          {[
+                            person.designation || person.roleType,
+                            person.roleType === "MANAGER" ? "Manager" : null,
+                            person.employeeCode,
+                          ].filter(Boolean).join(" · ")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="hr-card">
         <div className="hr-card-title">
@@ -826,11 +924,11 @@ export default function Dashboard() {
               {checkoutMissedDue ? "Check-out missed" : "Not checked out"} {missedCheckOutPeople.length}
             </button>
             <button type="button" className={exceptionOpen === "lunch" ? "active" : ""} onClick={() => setExceptionOpen((open) => open === "lunch" ? "" : "lunch")}>
-              No lunch login {noLunchLogin.length}
+              On lunch {onLunchPeople.length}
             </button>
           </p>
           <p className="hr-exception-line">
-            <button type="button" onClick={() => navigate("/attendance")}>Idle warnings {idleWarnings}</button>
+            <button type="button" onClick={() => navigate("/attendance")}>Idle checkout {idleCheckedOut.length || idleWarnings}</button>
             <button type="button" onClick={() => navigate("/attendance")}>Late {late}</button>
           </p>
         </article>
@@ -881,14 +979,14 @@ export default function Dashboard() {
       {exceptionOpen === "lunch" && (
         <section className="hr-card hr-exception-people" id="exception-people">
           <div className="hr-card-title">
-            <h3>No lunch login</h3>
+            <h3>On lunch</h3>
             <button type="button" onClick={() => setExceptionOpen("")}>Close</button>
           </div>
-          {noLunchLogin.length === 0 ? (
-            <p className="hr-empty">Everyone who checked in has logged back from lunch.</p>
+          {onLunchPeople.length === 0 ? (
+            <p className="hr-empty">Nobody is on lunch right now.</p>
           ) : (
             <ul>
-              {noLunchLogin.map((row) => (
+              {onLunchPeople.map((row) => (
                 <li key={`lunch-${row.employee?.id ?? row.id}`}>
                   <button type="button" onClick={() => openEmployeeMonth(row.employee?.id)}>{row.employee?.fullName || "Employee"}</button>
                 </li>
@@ -947,12 +1045,12 @@ export default function Dashboard() {
       <section className="hr-card hr-lunch">
         <div>
           <strong>Check in and check out</strong>
-          <p className="hr-empty">Start and end the flexible lunch separately from check-out.</p>
+          <p className="hr-empty">Check out does not start lunch. Click Start lunch yourself. After 9 hours, check out and extra hours show here. Desktop idle over 30 minutes checks you out.</p>
         </div>
         <div className="hr-timer" aria-live="polite">
-          <span>{selfOut ? "Lunch timer" : "Work timer"}</span>
-          <strong>{formatTimer(selfOut ? lunchSeconds : workSeconds)}</strong>
-          <em>{selfOut ? "Lunch is excluded from work time." : "1 flexible lunch hour"}</em>
+          <span>{idleOut ? "Checked out" : onLunch ? "Lunch timer" : finishedDay && dayFull ? "Extra hours" : finishedDay ? "Checked out" : "Work timer"}</span>
+          <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
+          <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "1 hour is paid. Extra time stays a break." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
         </div>
         <p className="hr-empty">Today: {formatTimer(workSeconds)} · Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)} · Today extra: {formatTimer(Math.max(0, workSeconds - 8 * 3600))}</p>
         <p className="hr-empty">This month: {formatTimer(selfMonthSeconds)} · Extra: {formatTimer(selfMonthExtraSeconds)} · History: {formatTimer(selfHistorySeconds)} across {selfHistory.length} days</p>

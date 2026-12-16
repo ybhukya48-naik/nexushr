@@ -77,6 +77,16 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
             """, nativeQuery = true)
     boolean existsByPhoneDigits(@Param("digits") String digits);
 
+    @Query(value = """
+            SELECT *
+            FROM employees
+            WHERE length(:digits) = 10
+              AND right(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), 10) = :digits
+            ORDER BY id
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Employee> findFirstByPhoneDigits(@Param("digits") String digits);
+
     long countByLifecycleStatus(EmployeeLifecycleStatus lifecycleStatus);
 
     long countByRoleType(RoleType roleType);

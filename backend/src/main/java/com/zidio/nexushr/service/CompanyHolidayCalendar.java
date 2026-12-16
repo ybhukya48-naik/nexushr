@@ -34,13 +34,21 @@ public class CompanyHolidayCalendar {
             return Set.of();
         }
         return holidays.stream()
-                .filter(holiday -> applies(holiday, companyCode))
+                .filter(holiday -> appliesToCompany(holiday, companyCode))
                 .map(CompanyHoliday::getHolidayDate)
                 .collect(Collectors.toSet());
     }
 
-    private static boolean applies(CompanyHoliday holiday, String companyCode) {
+    public static boolean appliesToCompany(CompanyHoliday holiday, String companyCode) {
         String code = holiday.getCompanyCode();
-        return code == null || code.isBlank() || code.equalsIgnoreCase(companyCode);
+
+        if (code == null || code.isBlank() || code.equalsIgnoreCase(companyCode)) {
+            return true;
+        }
+
+        return "CYOND".equalsIgnoreCase(code)
+                && HoursPayPolicy.gorle(companyCode)
+                && holiday.getHolidayDate() != null
+                && holiday.getHolidayDate().getYear() == 2027;
     }
 }

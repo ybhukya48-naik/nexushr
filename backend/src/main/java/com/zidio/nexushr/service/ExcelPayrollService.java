@@ -36,7 +36,7 @@ public class ExcelPayrollService {
     public static final String UNSET_PASSWORD_HASH =
             "$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH";
     private static final BigDecimal ZERO = BigDecimal.ZERO;
-    private static final BigDecimal EIGHT = BigDecimal.valueOf(8);
+    private static final BigDecimal NINE = BigDecimal.valueOf(9);
 
     private final PayrollRepository payrollRepository;
     private final EmployeeRepository employeeRepository;
@@ -463,12 +463,14 @@ public class ExcelPayrollService {
         BigDecimal conveyance = value(row, sheet.conveyanceColumn());
         BigDecimal medical = value(row, sheet.medicalColumn());
         BigDecimal others = value(row, sheet.othersColumn());
-        BigDecimal pf = value(row, sheet.pfColumn());
-        BigDecimal esi = value(row, sheet.esiColumn());
-        BigDecimal pt = value(row, sheet.ptColumn());
+        PayrollDeductionPolicy.Components automaticDeductions =
+                PayrollDeductionPolicy.calculate(payroll.getEmployee(), grossSalary);
+        BigDecimal pf = automaticDeductions.pf();
+        BigDecimal esi = automaticDeductions.insurance();
+        BigDecimal pt = automaticDeductions.pt();
 
         payroll.setWorkingDays(sheet.workingDays());
-        payroll.setRequiredHours(EIGHT);
+        payroll.setRequiredHours(NINE);
         payroll.setActualHours(ZERO);
         payroll.setCasualLeave(casualLeave);
         payroll.setOtherLeave(ZERO);

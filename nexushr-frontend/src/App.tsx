@@ -11,8 +11,6 @@ import {
 } from "react-router-dom";
 import {
   getCurrentEmployee,
-  getTeamAttendanceToday,
-  getManagerTeamReport,
   getEmployeeNotifications,
   downloadPayslipPdf,
   getEmployeePayroll,
@@ -33,8 +31,6 @@ import {
   websiteSessionActive,
   type AiWorkforceDashboardResponse,
   type EmployeeResponse,
-  type TeamAttendance,
-  type ManagerTeamReport,
   type NotificationResponse,
 } from "./api";
 import {
@@ -51,10 +47,10 @@ import {
   type AttendanceAuditEntry,
   type LeaveRequest,
   dayCountedSeconds,
-  clockedWorkMinutes,
   dayExtraSeconds,
   dayIsComplete,
   formatHoursSeconds,
+  isLunchBreak,
   isCheckoutMissing,
   isWindowsComputer,
   monthDateKeys,
@@ -84,6 +80,7 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const Admin = lazy(() => import("./pages/Admin"));
 const AdminArea = lazy(() => import("./pages/AdminArea"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
 const SiteAttendance = lazy(() => import("./pages/SiteAttendance"));
 
 const navItems: ReadonlyArray<
@@ -96,7 +93,7 @@ const navItems: ReadonlyArray<
   ["Payroll", "/payroll", ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "SUPER_ADMIN"]],
   ["Performance", "/performance", ["ADMIN", "HR", "EMPLOYEE", "SUPER_ADMIN"]],
   ["AI Insights", "/ai", ["ADMIN", "HR", "SUPER_ADMIN"]],
-  ["Notifications", "/notifications", ["ADMIN", "HR", "EMPLOYEE", "SUPER_ADMIN"]],
+  ["Notifications", "/notifications", ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "SUPER_ADMIN"]],
   ["Profile", "/profile", ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "SUPER_ADMIN"]],
 ] as const;
 
@@ -679,6 +676,8 @@ function AppRoutes() {
                     <ManagerDashboard />
                   ) : signedRole === "ADMIN" || signedRole === "SUPER_ADMIN" ? (
                     <AdminDashboard />
+                  ) : signedRole === "MANAGER" ? (
+                    <ManagerDashboard />
                   ) : (
                     <Dashboard />
                   )
@@ -853,17 +852,21 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
     setNotice("");
     const identity = username.trim();
     const gorleCode = identity.length > 0 && !identity.includes("@");
-    const email = gorleCode ? ownEmail.trim() : identity;
+    const email = (gorleCode ? ownEmail.trim() : identity).toLowerCase();
     if (!fullName.trim()) {
       setError("Enter your name.");
       return;
     }
     if (!identity) {
-      setError(gorleCode ? "Enter your employee code." : "Enter your email.");
+      setError(gorleCode ? "Enter your employee code." : "Enter your @cyond.com email.");
       return;
     }
     if (!email || !email.includes("@")) {
       setError("Enter your email address.");
+      return;
+    }
+    if (!gorleCode && companyCode === "CYOND" && !email.endsWith("@cyond.com")) {
+      setError("A cyond employee must use their company email ending in @cyond.com. Example: yakub@cyond.com. Personal Gmail is not on the staff list.");
       return;
     }
     if (password.length < 8) {
@@ -1005,23 +1008,48 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
 
             <div className="login-card-header">
 
-              {(passwordHelp || creating) && (
-                <>
-                  <h2>
-                    {passwordHelp === "change"
-                      ? <>Change <span className="login-title-rest">password</span></>
-                      : passwordHelp === "forgot"
-                        ? <>Forgot <span className="login-title-rest">password</span></>
-                        : <>Create <span className="login-title-rest">your profile</span></>}
-                  </h2>
-                  <p>
-                    {passwordHelp === "change"
-                      ? "Enter your saved email and current password, then choose a new password."
-                      : passwordHelp === "forgot"
-                        ? "Enter your saved email. A temporary password will be sent to it."
-                        : "Use the email already saved on your employee record and choose your own password."}
-                  </p>
-                </>
+              <h2>
+                {passwordHelp === "change"
+                  ? <>Change <span className="login-title-rest">password</span></>
+                  : passwordHelp === "forgot"
+                    ? <>Forgot <span className="login-title-rest">password</span></>
+                    : creating
+                      ? <>Create <span className="login-title-rest">your profile</span></>
+                      : kind === "employee"
+                        ? <>Employee <span className="login-title-rest">sign in</span></>
+                        : kind === "manager"
+                          ? <>Manager <span className="login-title-rest">sign in</span></>
+                          : kind === "admin"
+                            ? <>Admin <span className="login-title-rest">sign in</span></>
+                            : <>HR <span className="login-title-rest">sign in</span></>}
+              </h2>
+
+              <p>
+                {passwordHelp === "change"
+                  ? "cyond uses the @cyond.com email. Gorle Group uses the employee code. Enter the password you use now, then choose a new one."
+                  : passwordHelp === "forgot"
+                  ? "cyond enters the @cyond.com email. Gorle Group enters the employee code. The new password is sent to the account email."
+                  : creating
+                  ? "Use the company email already on the staff list. Example for cyond: yakub@cyond.com. Personal Gmail will not match after the staff list was replaced."
+                  : kind === "employee"
+                  ? "Open Employee login for staff. Cyond uses @cyond.com. Gorle uses the employee code."
+                  : kind === "manager"
+                  ? "Open Manager login for team leaders. Cyond uses @cyond.com. Gorle uses the employee code."
+                  : kind === "admin"
+                  ? "Open Admin login for the admin panel. Use Entity for Gorle or CYOND."
+                  : "Open HR login for HR. Use Entity to switch Gorle Group and CYOND."}
+              </p>
+
+              {!passwordHelp && !creating && (
+                <p className="login-example">
+                  {kind === "employee"
+                    ? "Example: yakub@cyond.com"
+                    : kind === "admin"
+                      ? "Example: 310310"
+                      : kind === "manager"
+                        ? "Example: manager @cyond.com email or Gorle employee code"
+                        : "Example: hr@gorlegroup.com"}
+                </p>
               )}
 
             </div>
@@ -1068,13 +1096,33 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
               )}
 
               <label>
-                <span>{passwordHelp === "forgot" ? "Email" : "Email or employee code"}</span>
+                <span>{
+                  creating
+                    ? "cyond @cyond.com email or Gorle employee code"
+                    : passwordHelp === "forgot"
+                      ? "cyond @cyond.com email or Gorle employee code"
+                      : kind === "admin"
+                        ? "Admin employee code"
+                        : kind === "hr"
+                          ? "HR email"
+                          : kind === "employee"
+                            ? "Employee @cyond.com email or Gorle code"
+                            : "Email or employee code"
+                }</span>
                 <div className="login-input-wrap">
                   <input
                     type={passwordHelp === "forgot" ? "email" : "text"}
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
-                    placeholder={passwordHelp === "forgot" ? "Your employee email" : "name@company.com or assigned code"}
+                    placeholder={
+                      kind === "admin"
+                        ? "310310"
+                        : kind === "hr"
+                          ? "hr@gorlegroup.com"
+                          : kind === "employee"
+                            ? "yakub@cyond.com"
+                            : "name@cyond.com or Gorle code"
+                    }
                     autoComplete="username"
                     required
                   />
@@ -1155,7 +1203,19 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
 
               {creating ? (
                 <p className="login-notice">
-                  Use the email address assigned to your account, or your employee code.
+                  Existing cyond staff: use your @cyond.com email from the list, example yakub@cyond.com, then set your password. Do not use personal Gmail. Gorle: use the employee code.
+                </p>
+              ) : kind === "employee" ? (
+                <p className="login-notice">
+                  Example: yakub@cyond.com. cyond uses the @cyond.com email on the staff list. Gorle uses the employee code. If your password is not set yet, create your profile with that same company email.
+                </p>
+              ) : kind === "admin" ? (
+                <p className="login-notice">
+                  Example: employee code 310310. Use Entity for the Gorle admin panel or the CYOND admin panel.
+                </p>
+              ) : kind === "hr" ? (
+                <p className="login-notice">
+                  Example: hr@gorlegroup.com. Use Entity to switch Gorle Group and CYOND. Yakub HR: ybhukya@gmail.com.
                 </p>
               ) : null}
 
@@ -1199,6 +1259,32 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                 </button>
               </div>
             )}
+
+
+            <div className="login-doors login-doors-four">
+              <button className={kind === "hr" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/login")}>
+                HR
+              </button>
+              <button className={kind === "employee" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/employee-login")}>
+                Employee
+              </button>
+              <button className={kind === "manager" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/manager-login")}>
+                Manager
+              </button>
+              <button className={kind === "admin" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/admin-login")}>
+                Admin
+              </button>
+            </div>
+            <p className="login-door-hint">
+              {kind === "hr"
+                ? "HR example: hr@gorlegroup.com"
+                : kind === "employee"
+                  ? "Employee example: yakub@cyond.com"
+                  : kind === "admin"
+                    ? "Admin example: 310310"
+                    : "Pick the door that matches your role."}
+            </p>
+
 
           </form>
 
@@ -1257,200 +1343,6 @@ const DUTY_CHOICES = [
   { type: "SITE_AFTERNOON", label: "Afternoon site visit" },
   { type: "SITE_EVENING", label: "Evening site visit" },
 ] as const;
-
-function formatTimer(totalSeconds: number) {
-  const safe = Math.max(0, totalSeconds);
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor((safe % 3600) / 60);
-  const seconds = safe % 60;
-  return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-function ManagerDashboard() {
-  const location = useLocation();
-  const [employee, setEmployee] = useState<EmployeeResponse | null>(null);
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [teamAttendance, setTeamAttendance] = useState<TeamAttendance[]>([]);
-  const [clockNow, setClockNow] = useState(() => new Date());
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [month, setMonth] = useState(() => todayKey().slice(0, 7));
-  const [selection, setSelection] = useState<{
-    key: string;
-    section: "team" | "attendance" | "leave" | "payroll" | "reports" | "notifications";
-  }>({ key: location.key, section: location.hash === "#manager-notifications" ? "notifications" : "team" });
-  const section = selection.key === location.key
-    ? selection.section
-    : location.hash === "#manager-notifications" ? "notifications" : "team";
-  const [report, setReport] = useState<ManagerTeamReport | null>(null);
-  const [reportError, setReportError] = useState("");
-  const [reportLoading, setReportLoading] = useState(true);
-  const [reportRefresh, setReportRefresh] = useState(0);
-  const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
-  const [notificationError, setNotificationError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const [me, teamRecords] = await Promise.all([getCurrentEmployee(), getTeamAttendanceToday()]);
-        const history = await getEmployeeAttendance(me.id);
-        if (active) {
-          setEmployee(me);
-          setTeamAttendance(teamRecords);
-          setRecords(history);
-        }
-      } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : "Unable to load your dashboard.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setReportLoading(true);
-    setReportError("");
-    setReport(null);
-    getManagerTeamReport(month).then((result) => {
-      if (active) setReport(result);
-    }).catch((err) => {
-      if (active) setReportError(err instanceof Error ? err.message : "Unable to load team report.");
-    }).finally(() => {
-      if (active) setReportLoading(false);
-    });
-    return () => { active = false; };
-  }, [month, reportRefresh]);
-
-  useEffect(() => {
-    if (!employee) return;
-    let active = true;
-    getEmployeeNotifications(employee.id).then((items) => {
-      if (active) setNotifications(items);
-    }).catch((err) => {
-      if (active) setNotificationError(err instanceof Error ? err.message : "Unable to load notifications.");
-    });
-    return () => { active = false; };
-  }, [employee]);
-
-  const today = records.find((record) => record.attendanceDate?.slice(0, 10) === todayKey());
-  const checkedIn = Boolean(today?.checkInTime && !today.checkOutTime);
-  const worked = clockedWorkMinutes(today, clockNow);
-  const activeLunch = today?.lunchStartedAt ? Math.max(0, Math.floor((clockNow.getTime() - new Date(today.lunchStartedAt).getTime()) / 60000)) : 0;
-  const duration = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-  const monthPrefix = todayKey().slice(0, 7);
-  const myMonthRecords = records.filter((record) => String(record.attendanceDate).startsWith(monthPrefix));
-  const myMonthWorked = myMonthRecords.reduce((sum, record) => sum + clockedWorkMinutes(record, clockNow), 0);
-  const myMonthExtra = myMonthRecords.reduce((sum, record) => sum + Math.max(0, clockedWorkMinutes(record, clockNow) - 480), 0);
-  const myHistoryWorked = records.reduce((sum, record) => sum + clockedWorkMinutes(record, clockNow), 0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!employee) return;
-    const refresh = () => {
-      void getEmployeeAttendance(employee.id).then(setRecords)
-        .catch((err) => setError(err instanceof Error ? err.message : "Unable to refresh attendance."));
-      void getTeamAttendanceToday().then(setTeamAttendance)
-        .catch((err) => setError(err instanceof Error ? err.message : "Unable to refresh team attendance."));
-      setReportRefresh((value) => value + 1);
-    };
-    window.addEventListener("nexushr-attendance-refresh", refresh);
-    return () => window.removeEventListener("nexushr-attendance-refresh", refresh);
-  }, [employee]);
-
-  async function punch(kind: "in" | "out" | "lunch-start" | "lunch-end") {
-    if (!employee) return;
-    setBusy(true);
-    setError("");
-    try {
-      await (kind === "in" ? officeCheckIn() : kind === "out" ? checkOut() : kind === "lunch-start" ? startLunch() : endLunch());
-      setRecords(await getEmployeeAttendance(employee.id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save attendance.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="dashboard-page">
-      <div className="dashboard-hero">
-        <div className="dashboard-hero-copy">
-          <p className="eyebrow">MANAGER DASHBOARD</p>
-          <h2>Welcome{employee ? `, ${employee.fullName}` : ""}</h2>
-        </div>
-      </div>
-      {error && <p role="alert" className="page-alert">{error}</p>}
-      {loading ? <p>Loading dashboard...</p> : (
-        <>
-          <section className="panel">
-            <h3>My attendance</h3>
-            <p>{!today?.checkInTime ? "Not checked in" : today.lunchStartedAt ? "On lunch" : checkedIn ? "Checked in" : "Checked out"}</p>
-            <p>Today: {duration(worked)} · Lunch: {duration((today?.breakMinutes ?? 0) + activeLunch)} · Remaining: {duration(Math.max(0, 480 - worked))} · Today extra: {duration(Math.max(0, worked - 480))}</p>
-            <p>This month: {duration(myMonthWorked)} · Extra: {duration(myMonthExtra)} · History: {duration(myHistoryWorked)} across {records.length} days</p>
-            <div className="attendance-actions">
-              <button type="button" className="primary-button" disabled={busy || checkedIn || !employee} onClick={() => void punch("in")}>Check in</button>
-              <button type="button" className="secondary-button" disabled={busy || !checkedIn || !employee || Boolean(today?.lunchStartedAt)} onClick={() => void punch("out")}>Check out</button>
-              <button type="button" className="secondary-button" disabled={busy || !checkedIn || Boolean(today?.lunchStartedAt)} onClick={() => void punch("lunch-start")}>Start lunch</button>
-              <button type="button" className="secondary-button" disabled={busy || !today?.lunchStartedAt} onClick={() => void punch("lunch-end")}>End lunch</button>
-            </div>
-            {today?.lunchStartedAt && <p>End lunch before checking out.</p>}
-          </section>
-          <section className="panel">
-            <h3>My team workspace</h3>
-            <p>Only your assigned direct reports in your company are shown. HR manages leave approvals and payroll amounts.</p>
-            <div className="attendance-actions">
-              {(["team", "attendance", "leave", "payroll", "reports", "notifications"] as const).map((item) => (
-                <button key={item} type="button" className="secondary-button" aria-pressed={section === item}
-                  onClick={() => setSelection({ key: location.key, section: item })}>{item[0].toUpperCase() + item.slice(1)}</button>
-              ))}
-            </div>
-            {section !== "notifications" && (
-              <label>Report month <input type="month" value={month} min="2000-01" max="2100-12"
-                onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></label>
-            )}
-            {section === "notifications" ? (
-              <>
-                <h4>My notifications</h4>
-                {notificationError && <p role="alert">{notificationError}</p>}
-                {!notificationError && notifications.length === 0 && <p>No notifications.</p>}
-                <ul>{notifications.map((notice) => <li key={notice.id}>{notice.message}</li>)}</ul>
-              </>
-            ) : reportLoading ? <p>Loading team report...</p> : reportError ? <p role="alert">{reportError}</p> : !report?.members.length ? (
-              <p>No direct reports are assigned to you. Ask HR to set the Reporting Manager for your team.</p>
-            ) : (
-              <>
-                {section === "reports" && <p>Team members: {report.members.length} · Recorded work: {duration(report.members.reduce((sum, member) => sum + member.workedMinutes, 0))} · Extra: {duration(report.members.reduce((sum, member) => sum + member.overtimeMinutes, 0))}</p>}
-                {report.members.map((member) => {
-                  const live = teamAttendance.find((record) => record.employeeId === member.id);
-                  const status = !live ? "Not checked in" : live.checkOutTime ? "Checked out" : live.onLunch ? "On lunch" : "Checked in";
-                  return (
-                    <article key={member.id} className="panel">
-                      <h4>{member.name} · {member.code}</h4>
-                      {section === "team" && <p>{member.department} · {member.designation} · Today: {status} · Month work: {duration(member.workedMinutes)} · Extra: {duration(member.overtimeMinutes)}</p>}
-                      {section === "attendance" && (member.attendance.length === 0 ? <p>No attendance for this month.</p> : <ul>{member.attendance.map((day) => <li key={day.date}>{day.date} · {day.checkIn ? `In ${new Date(day.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : "No check-in"} · {day.checkOut ? `Out ${new Date(day.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : day.onLunch ? "On lunch" : "Open"} · Work {duration(day.workedMinutes)} · Extra {duration(day.overtimeMinutes)} · {[day.blueFlag && "Blue", day.yellowFlag && "Yellow", day.redFlag && "Red"].filter(Boolean).join(", ") || "No flags"}</li>)}</ul>)}
-                      {section === "leave" && (member.leave.length === 0 ? <p>No leave in this month.</p> : <ul>{member.leave.map((leave, index) => <li key={`${leave.startDate}-${leave.endDate}-${index}`}>{leave.startDate} – {leave.endDate} · {leave.type || "Leave"}{leave.halfDay ? " · Half day" : ""} · {leave.status} (HR approval)</li>)}</ul>)}
-                      {section === "payroll" && <p>Payroll status: {member.payrollStatus.replaceAll("_", " ")} · Work: {duration(member.workedMinutes)} · Extra: {duration(member.overtimeMinutes)}. Salary amounts are private.</p>}
-                      {section === "reports" && <p>Recorded work: {duration(member.workedMinutes)} · Extra: {duration(member.overtimeMinutes)} · Attendance days: {member.attendance.filter((day) => day.checkIn).length} · Leave requests: {member.leave.length}</p>}
-                    </article>
-                  );
-                })}
-              </>
-            )}
-          </section>
-        </>
-      )}
-    </div>
-  );
-}
 
 function EmployeeDashboard() {
   const navigate = useNavigate();
@@ -1562,6 +1454,24 @@ function EmployeeDashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!employee?.id) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void getEmployeeAttendance(employee.id)
+        .then((history) => {
+          const savedHistory = (Array.isArray(history) ? history : [])
+            .filter((row) => row?.attendanceDate)
+            .sort((a, b) => b.attendanceDate.localeCompare(a.attendanceDate));
+          setRecords(savedHistory);
+          writeDashboardSnapshot(employee, savedHistory);
+        })
+        .catch(() => undefined);
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [employee]);
+
   if (loading) {
     return (
       <div className="page-loading">
@@ -1614,12 +1524,21 @@ function EmployeeDashboard() {
     setPunching(true);
     setPunchNote("");
     try {
+      const todayRow = records.find((row) => String(row.attendanceDate ?? "").slice(0, 10) === todayKey());
+      const dayFull = dayCountedSeconds(todayRow, new Date()) >= 9 * 60 * 60;
+      const endingLunch = kind === "in" && isLunchBreak(todayRow);
       await (kind === "out" ? checkOut() : officeCheckIn());
       const history = await getEmployeeAttendance(signedInEmployee.id);
       const savedHistory = [...history].sort((a, b) => b.attendanceDate.localeCompare(a.attendanceDate));
       setRecords(savedHistory);
       writeDashboardSnapshot(signedInEmployee, savedHistory);
-      setPunchNote(kind === "out" ? "Checked out." : "Checked in.");
+      setPunchNote(kind === "out"
+        ? dayFull
+          ? "Checked out. Extra hours after the 9 hour day stay on this day."
+          : "Checked out. Lunch starts only when you click Start lunch."
+        : endingLunch
+          ? "Lunch ended. Working hours continue."
+          : "Checked in.");
       try {
         setAudit(await getAttendanceAudit(signedInEmployee.id));
         setAuditError("");
@@ -1712,7 +1631,6 @@ function EmployeeDashboard() {
         });
         const todaySeconds = dayCountedSeconds(todayRecord, clockNow);
         const todayExtra = dayExtraSeconds(todayRecord, clockNow);
-        const todayComplete = dayIsComplete(todayRecord, clockNow);
         const doneSeconds = monthRows
           .filter((row) => dayIsComplete(row, clockNow))
           .reduce((sum, row) => sum + dayCountedSeconds(row, clockNow), 0);
@@ -1722,20 +1640,20 @@ function EmployeeDashboard() {
         const historyExtra = records.reduce((sum, row) => sum + dayExtraSeconds(row, clockNow), 0);
         const warnings = monthRows.filter((row) => row.yellowFlag).length;
         const workday = new Date().getDay() !== 0;
-        const onLunchNow = Boolean(todayRecord?.lunchStartedAt);
+        const onLunchNow = isLunchBreak(todayRecord, clockNow);
         const notices = [
           workday && !todayRecord?.checkInTime ? "Check-in is missing today." : "",
-          todayRecord?.checkInTime && !todayRecord.checkOutTime && todaySeconds < 8 * 60 * 60
-            ? "Keep the app connected. After 30 minutes without a heartbeat, checkout is saved at the last heartbeat."
+          todayRecord?.checkInTime && !todayRecord.checkOutTime && todaySeconds < 9 * 60 * 60
+            ? "You are still checked in. If the desktop stays idle for more than 30 minutes, you are checked out. Check in again to continue."
             : "",
-          todayRecord?.checkInTime && !todayRecord.checkOutTime && todaySeconds >= 8 * 60 * 60
-            ? "8 working hours are complete. Extra hours are shown separately."
+          todayRecord?.checkInTime && !todayRecord.checkOutTime && todaySeconds >= 9 * 60 * 60
+            ? "9 hours are complete. Extra hours are showing. Check out when you leave. Lunch does not start."
             : "",
           isCheckoutMissing(todayRecord)
-            ? "An older attendance record is missing check-out. Contact HR if it needs correction."
+            ? "Check-out was missed. It is saved 30 minutes after the scheduled end of the working period, and the attendance record stays."
             : "",
-          todayRecord?.yellowFlag && !onLunchNow
-            ? "Desktop was inactive for more than 30 minutes. This is a warning."
+          todayRecord?.attendanceStatus === "IDLE"
+            ? "Desktop was idle for more than 30 minutes, so you were checked out. Check in again to continue."
             : "",
           warnings >= 3
             ? "3 inactivity warnings this month. A half-day deduction applies."
@@ -1755,6 +1673,10 @@ function EmployeeDashboard() {
           present: records.some((row) => String(row.attendanceDate ?? "").slice(0, 10) === date && row.checkInTime),
         }));
         const checkedIn = Boolean(todayRecord?.checkInTime && !todayRecord?.checkOutTime);
+        const idleOut = todayRecord?.attendanceStatus === "IDLE" && Boolean(todayRecord?.checkOutTime);
+        const finishedDay = Boolean(todayRecord?.checkOutTime) && !onLunchNow && !idleOut;
+        const dayFull = todaySeconds >= 9 * 60 * 60 || todayExtra > 0;
+        const showingExtra = !idleOut && !onLunchNow && dayFull && (finishedDay || checkedIn);
         const wfhLeave = savedLeaves.find((leave) =>
           leave.leaveType === "WFH"
           && leave.status !== "REJECTED"
@@ -1764,11 +1686,47 @@ function EmployeeDashboard() {
         const wfhTime = !todayRecord?.checkInTime
           ? "No check-in yet"
           : `Check in ${formatClock(todayRecord.checkInTime)} · ${todayRecord.checkOutTime ? `Check out ${formatClock(todayRecord.checkOutTime)}` : "Still in"} · ${formatHoursSeconds(todaySeconds)}`;
-        const onLunch = Boolean(todayRecord?.lunchStartedAt);
-        const lunchStarted = onLunch ? new Date(String(todayRecord?.lunchStartedAt)).getTime() : 0;
+        const onLunch = onLunchNow;
+        const lunchStarted = onLunch ? new Date(String(todayRecord?.checkOutTime)).getTime() : 0;
         const lunchSeconds = lunchStarted
           ? Math.max(0, Math.floor((clockNow.getTime() - lunchStarted) / 1000))
           : Math.max(0, (todayRecord?.breakMinutes ?? 0) * 60);
+        const clockSeconds = onLunch ? lunchSeconds : showingExtra ? todayExtra : todaySeconds;
+        const clockLabel = idleOut
+          ? "checked out"
+          : onLunch
+            ? "lunch timer"
+            : showingExtra
+              ? "extra hours"
+              : finishedDay
+                ? "checked out"
+                : "working hours";
+        const clockHint = idleOut
+          ? "Desktop was idle for more than 30 minutes. Check in again to continue."
+          : onLunch
+            ? lunchSeconds > 3600
+              ? "Past 1 paid hour. Extra time stays a break."
+              : "1 hour is paid. It can be any hour."
+            : showingExtra
+              ? finishedDay
+                ? "Working hours are complete. Extra time is not counted in the day."
+                : "9 hours are complete. Extra hours count until you check out."
+              : finishedDay
+                ? "Checked out. Lunch starts only when you click Start lunch."
+                : "Click Start lunch to pause. Check out does not start lunch.";
+        const todayState = !todayRecord?.checkInTime
+          ? "Not started"
+          : idleOut
+            ? "Checked out"
+            : onLunch
+              ? "On lunch"
+              : checkedIn && dayFull
+                ? "Extra hours"
+                : checkedIn
+                  ? "Still in"
+                  : dayFull
+                    ? "Complete"
+                    : "Checked out";
         return (
           <>
             <section className="panel">
@@ -1776,7 +1734,7 @@ function EmployeeDashboard() {
                 <article>
                   <span>Today working hours</span>
                   <strong>{formatHoursSeconds(todaySeconds)}</strong>
-                  <em>{!todayRecord?.checkInTime ? "Not started" : todayComplete ? "Complete" : "Still in"}</em>
+                  <em>{todayState}</em>
                 </article>
                 <article>
                   <span>Month working hours</span>
@@ -1809,20 +1767,21 @@ function EmployeeDashboard() {
                       </button>
                     </div>
                     {!isWindowsComputer() && <em>Check in works on a Windows or Mac computer. A phone cannot punch.</em>}
+                    <em>{idleOut ? "Checked out. Check in again to continue." : onLunch ? "On lunch. End lunch when you are back." : finishedDay ? "Checked out." : checkedIn ? "Checked in." : "Not checked in."}</em>
                     {punchNote && <em>{punchNote}</em>}
                   </div>
                   <div className="home-lunch-timer">
-                    <strong>{formatTimer(lunchSeconds)}</strong>
-                    <em>{onLunch ? "lunch timer" : "lunch taken"}</em>
+                    <strong>{formatHoursSeconds(clockSeconds)}</strong>
+                    <em>{clockLabel}</em>
                     <div className="attendance-actions">
-                      <button className="secondary-button" type="button" disabled={punching || !isWindowsComputer() || !checkedIn || onLunch} onClick={() => void punchLunch("out")}>
+                      <button className="secondary-button" type="button" disabled={punching || !isWindowsComputer() || !checkedIn || todaySeconds >= 9 * 60 * 60} onClick={() => void punchLunch("out")}>
                         Start lunch
                       </button>
                       <button className="secondary-button" type="button" disabled={punching || !isWindowsComputer() || !onLunch} onClick={() => void punchLunch("in")}>
                         End lunch
                       </button>
                     </div>
-                    <em>{lunchSeconds > 3600 ? "Past 1 hour; lunch time is excluded from work." : "Flexible lunch; lunch time is excluded from work."}</em>
+                    <em>{clockHint}</em>
                   </div>
                 </div>
               </article>
@@ -1954,7 +1913,7 @@ function EmployeeDashboard() {
                 <div>
                   <p className="eyebrow">Today</p>
                   <h3>Check in and check out</h3>
-                  <p>A day is 9 hours: 8 hours of work and 1 hour of lunch. Start lunch when you leave, and end lunch when you are back.</p>
+                  <p>A day is 9 hours. Check out does not start lunch. Click Start lunch yourself, then End lunch when you are back. After 9 hours, check out and the extra hours show here. If the desktop is idle for more than 30 minutes, you are checked out and must check in again.</p>
                 </div>
               </div>
               {!isWindowsComputer() && (
@@ -2018,8 +1977,10 @@ function EmployeeDashboard() {
                           <td>{row?.checkInTime ? formatHoursSeconds(dayCountedSeconds(row, clockNow)) : "No check-in"}</td>
                           <td>{row?.checkInTime ? formatHoursSeconds(dayExtraSeconds(row, clockNow)) : "—"}</td>
                           <td>{[
+                            row?.attendanceStatus === "LUNCH" ? "On lunch" : "",
+                            row?.attendanceStatus === "IDLE" ? "Idle checkout" : "",
                             row?.lateWarning ? "Late" : "",
-                            row?.yellowFlag ? "Inactive" : "",
+                            row?.yellowFlag && row?.attendanceStatus !== "IDLE" ? "Inactive" : "",
                             row?.blueFlag ? "No check-out" : "",
                           ].filter(Boolean).join(", ") || "—"}</td>
                         </tr>

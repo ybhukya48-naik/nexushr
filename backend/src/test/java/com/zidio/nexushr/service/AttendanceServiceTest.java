@@ -140,7 +140,7 @@ class AttendanceServiceTest {
 
         attendanceService.checkOut(100L);
         assertThat(today.getWorkMinutes()).isBetween(540, 541);
-        assertThat(today.getOvertimeMinutes()).isBetween(60, 61);
+        assertThat(today.getOvertimeMinutes()).isZero();
         assertThat(AttendanceRules.payrollMinutes(today, now)).isEqualTo(540);
         assertThat(today.getLunchStartedAt()).isNull();
     }

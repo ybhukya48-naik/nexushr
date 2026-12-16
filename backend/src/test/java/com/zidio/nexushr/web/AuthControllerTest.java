@@ -277,6 +277,29 @@ class AuthControllerTest {
     }
 
     @Test
+    void login_withUnsetPassword_asksToCreateProfile() throws Exception {
+        when(employeeRepository.findLoginMatches("yakub@cyond.com"))
+                .thenReturn(List.<Object[]>of(new Object[]{
+                        "yakub@cyond.com",
+                        ExcelPayrollService.UNSET_PASSWORD_HASH,
+                        "CY-SD-003",
+                        "EMPLOYEE",
+                        true,
+                        "ACTIVE",
+                        "Yakub",
+                        "CYOND"
+                }));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"yakub@cyond.com","password":"anything1"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("not saved yet")));
+    }
+
+    @Test
     void register_adminAndManagerSaveTheirOwnEmail() throws Exception {
         Employee admin = new Employee();
         admin.setId(1L);

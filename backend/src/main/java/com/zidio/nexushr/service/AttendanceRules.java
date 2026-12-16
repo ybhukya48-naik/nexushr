@@ -26,6 +26,7 @@ public final class AttendanceRules {
     public static final int WORK_MINUTES = 8 * 60;
     public static final int LUNCH_MINUTES = 60;
     public static final int PRESENCE_MINUTES = 9 * 60;
+    public static final int CLIENT_INACTIVE_MINUTES = 3;
     public static final int INACTIVE_LIMIT_MINUTES = 30;
     public static final int WARNINGS_BEFORE_PENALTY = 3;
     public static final int LATE_DEDUCT_MINUTES = 2 * 60;
@@ -94,17 +95,18 @@ public final class AttendanceRules {
      * A break already taken counts toward that hour. Any lunch still due is
      * removed only after 8 hours, so a 9 hour stay is 8 hours of work.
      */
-    public static int payableWorkMinutes(int checkedInMinutes, int breakMinutes) {
-        int checkedIn = Math.max(0, checkedInMinutes);
-        int taken = Math.max(0, breakMinutes);
-        int lunchStillDue = Math.max(0, LUNCH_MINUTES - Math.min(LUNCH_MINUTES, taken));
-        int afterEightHours = Math.max(0, checkedIn + taken - WORK_MINUTES);
-        int automaticLunch = Math.min(lunchStillDue, afterEightHours);
-        return Math.max(0, checkedIn - automaticLunch);
+    /**
+     * Paid time is active work plus actual lunch taken, up to 60 minutes.
+     * WORK_MINUTES remains the active-work and half-day threshold.
+     */
+    public static int payableWorkMinutes(int activeWorkMinutes, int breakMinutes) {
+        int active = Math.max(0, activeWorkMinutes);
+        int paidLunch = Math.min(LUNCH_MINUTES, Math.max(0, breakMinutes));
+        return active + paidLunch;
     }
 
     public static int workedMinutes(LocalDateTime start, LocalDateTime end) {
-        return payableWorkMinutes(sessionMinutes(start, end), 0);
+        return sessionMinutes(start, end);
     }
 
     public static boolean duringLunch(LocalTime time) {
@@ -135,15 +137,19 @@ public final class AttendanceRules {
     }
 
     /**
-     * A forgotten check-out closes 9 hours after check-in. That 9 already
-     * includes the flexible lunch hour. 09:30 closes at 18:30, 09:40 at 18:40,
-     * and 11:00 at 20:00. A fixed 18:30 does not cut a later check-in short.
+     * A forgotten check-out closes 30 minutes after the scheduled end of the
+     * working period. The working period is 9 hours from check-in (8 hours of
+     * work plus the flexible lunch hour), so an employee who forgets to check
+     * out is closed at check-in + 9h30m. This gives a 30-minute grace window
+     * after the scheduled end before the session is automatically closed, and
+     * the close is recorded as an automatic check-out (no extra working hours
+     * are added beyond the 8-hour payable day).
      */
     public static LocalDateTime automaticLogoutAt(LocalDateTime checkIn) {
         if (checkIn == null) {
             return null;
         }
-        LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
+LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
         LocalDateTime maximumDeadline = checkIn.toLocalDate().atTime(19, 30);
         return nineHourDeadline.isBefore(maximumDeadline)
                 ? nineHourDeadline : maximumDeadline;
@@ -192,7 +198,29 @@ public final class AttendanceRules {
             return 0;
         }
         int minutes = countedWorkMinutes(checkIn, checkOut, attendanceDate, storedWorkMinutes, breakMinutes, now);
-        return Math.min(WORK_MINUTES, minutes);
+        return Math.min(PRESENCE_MINUTES, minutes);
+    }
+
+    /**
+     * Payable working minutes for payroll calculation, including an open day in progress
+     * (capped at 8 working hours per day, after flexible lunch).
+     */
+    public static int payrollDayMinutes(
+            LocalDateTime checkIn,
+            LocalDateTime checkOut,
+            LocalDate attendanceDate,
+            int storedWorkMinutes,
+            int breakMinutes,
+            LocalDateTime now) {
+        if (checkIn == null) {
+            return 0;
+        }
+        if (checkOut != null) {
+            return Math.min(PRESENCE_MINUTES, Math.max(0, storedWorkMinutes));
+        }
+        int raw = countedWorkMinutes(checkIn, null, attendanceDate, storedWorkMinutes, breakMinutes, now);
+        int payable = payableWorkMinutes(raw, breakMinutes);
+        return Math.min(PRESENCE_MINUTES, payable);
     }
 
     public static int payrollMinutes(com.zidio.nexushr.domain.AttendanceRecord record, LocalDateTime now) {

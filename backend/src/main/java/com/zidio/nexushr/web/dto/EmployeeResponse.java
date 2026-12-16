@@ -26,6 +26,7 @@ public record EmployeeResponse(
         String companyName,
         boolean siteVisitor,
         Long reportingManagerId,
+        String team,
         boolean hasProfilePhoto
 ) {
 
@@ -57,6 +58,7 @@ public record EmployeeResponse(
                 employee.getCompany() == null ? null : employee.getCompany().getName(),
                 employee.isSiteVisitor(),
                 employee.getReportingManagerId(),
+                employee.getTeam(),
                 employee.hasProfilePhoto()
         );
     }

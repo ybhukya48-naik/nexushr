@@ -275,6 +275,7 @@ const emptyForm: EmployeeRequest = {
   baseSalary: 0,
   active: true,
   companyCode: "CYOND",
+  team: "",
 };
 
 function getStoredRole() {
@@ -478,7 +479,7 @@ export default function Employees() {
     (employee) => employee.lifecycleStatus === "OFFBOARDED",
   ).length;
 
-  const [directoryView, setDirectoryView] = useState<"list" | "chart" | "joiners">("list");
+  const [directoryView, setDirectoryView] = useState<"list" | "teams" | "chart" | "joiners">("list");
   const [listOpen, setListOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 25;
@@ -528,6 +529,7 @@ export default function Employees() {
       active: employee.active,
       companyCode: employee.companyCode || "CYOND",
       reportingManagerId: employee.reportingManagerId ?? 0,
+      team: employee.team ?? "",
     });
 
     setShowCreateForm(true);
@@ -716,7 +718,7 @@ export default function Employees() {
 
       <div className="employees-panel hierarchy-panel">
         <div className="panel-header">
-          <h2>Employee hierarchy</h2>
+          <h2>Teams</h2>
           <p>Teams in this company, with name, role, and employee code.</p>
         </div>
         <TeamBoard people={hierarchyPeople} />
@@ -724,9 +726,20 @@ export default function Employees() {
 
       <div className="ux-tabs">
         <button type="button" className={directoryView === "list" ? "active" : ""} onClick={() => setDirectoryView("list")}>List</button>
+        <button type="button" className={directoryView === "teams" ? "active" : ""} onClick={() => setDirectoryView("teams")}>Teams</button>
         <button type="button" className={directoryView === "chart" ? "active" : ""} onClick={() => setDirectoryView("chart")}>Org chart</button>
         <button type="button" className={directoryView === "joiners" ? "active" : ""} onClick={() => { setDirectoryView("joiners"); setPage(1); }}>Joiners and exits</button>
       </div>
+
+      {directoryView === "teams" && (
+        <div className="employees-panel">
+          <div className="panel-header">
+            <h2>Team directory</h2>
+            <p>Every team in this company.</p>
+          </div>
+          <TeamBoard people={hierarchyPeople} />
+        </div>
+      )}
 
       {directoryView === "chart" && (
       <OrgChart
@@ -936,6 +949,23 @@ export default function Employees() {
               </select>
             </label>
             <p>Assign a reporting manager to make this employee visible in that manager's team.</p>
+
+            <label>
+              Team
+              <select
+                value={form.team ?? ""}
+                onChange={(event) =>
+                  updateForm("team", event.target.value || null)
+                }
+              >
+                <option value="">Unassigned</option>
+                <option value="Team A">Team A</option>
+                <option value="Team B">Team B</option>
+                <option value="Team C">Team C</option>
+                <option value="Team D">Team D</option>
+                <option value="Team E">Team E</option>
+              </select>
+            </label>
 
             <label>
               Designation

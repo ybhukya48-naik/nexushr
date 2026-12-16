@@ -19,3 +19,37 @@
   background: linear-gradient(135deg, #5a94ff, #2f6fed) !important;
   box-shadow: 0 8px 20px rgba(47, 111, 237, 0.28) !important;
 }
+
+.app-shell[data-company="GORLE"] .main-area,
+.app-shell[data-company="GORLE"] .content {
+  background: #f6f1e7;
+}
+
+.app-shell.admin-panel[data-company="CYOND"] .sidebar {
+  background: linear-gradient(180deg, #10233f 0%, #071221 100%) !important;
+}
+
+.app-shell.admin-panel[data-company="CYOND"] .nav-link.active {
+  background: linear-gradient(90deg, rgba(90, 148, 255, 0.32), rgba(90, 148, 255, 0.08)) !important;
+  border-color: rgba(150, 186, 255, 0.4) !important;
+  color: #fff !important;
+}
+
+.app-shell.admin-panel[data-company="CYOND"] .nav-link.active::before,
+.app-shell.admin-panel[data-company="CYOND"] .status-dot {
+  background: #8eb4ff !important;
+}
+
+.app-shell[data-company="GORLE"] .sidebar-company select {
+  background: #3d2b16 !important;
+  border-color: rgba(212, 164, 74, 0.4) !important;
+}
+
+.app-shell.admin-panel[data-company="GORLE"] .admin-panel-mark h1 {
+  color: #3d2b16;
+}
+
+.app-shell.admin-panel[data-company="GORLE"] .main-area,
+.app-shell.admin-panel[data-company="GORLE"] .content {
+  background: #f6f1e7;
+}

@@ -96,6 +96,9 @@ public class Employee {
     @Column(name = "reporting_manager_id")
     private Long reportingManagerId;
 
+    @Column(name = "team", length = 100)
+    private String team;
+
     // =========================
     // Getters and Setters
     // =========================
@@ -273,6 +276,14 @@ public class Employee {
 
     public void setReportingManagerId(Long reportingManagerId) {
         this.reportingManagerId = reportingManagerId;
+    }
+
+    public String getTeam() {
+        return team;
+    }
+
+    public void setTeam(String team) {
+        this.team = team;
     }
 
     @JsonIgnore

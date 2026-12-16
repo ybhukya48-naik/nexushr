@@ -105,7 +105,6 @@ public class PayrollService {
         validateRequestAmount("HRA", request.getHra());
         validateRequestAmount("Bonus", request.getBonus());
         validateRequestAmount("Overtime", request.getOvertime());
-        validateRequestAmount("PF", request.getPf());
         validateRequestAmount("Leave deduction", request.getLeaveDeduction());
         validateRequestAmount("Other deductions", request.getOtherDeductions());
 
@@ -183,16 +182,10 @@ public class PayrollService {
         BigDecimal basicSalary = parts.basic();
         BigDecimal hra = parts.hra();
         BigDecimal incentives = amount(request.getBonus());
-        BigDecimal pf = amount(request.getPf());
-        BigDecimal esi = amount(request.getEsi());
-        BigDecimal professionalTax = amount(request.getPt());
         BigDecimal taxAmount = amount(request.getTds());
         BigDecimal otherDeductions = amount(request.getOtherDeductions());
 
         validateNonNegative("Incentives", incentives);
-        validateNonNegative("PF", pf);
-        validateNonNegative("Insurance", esi);
-        validateNonNegative("Professional tax", professionalTax);
         validateNonNegative("TDS", taxAmount);
         validateNonNegative("Other deductions", otherDeductions);
 
@@ -200,9 +193,15 @@ public class PayrollService {
                 .add(incentives)
                 .setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal leaveDeduction = autoFromAttendance
-                ? ZERO.setScale(2, RoundingMode.HALF_UP)
-                : hours.unpaidLeaveDeduction();
+        BigDecimal leaveDeduction = amount(request.getLeaveDeduction());
+        BigDecimal pf = amount(request.getPf());
+        BigDecimal esi = amount(request.getEsi());
+        BigDecimal professionalTax = amount(request.getPt());
+
+        validateNonNegative("PF", pf);
+        validateNonNegative("Insurance", esi);
+        validateNonNegative("Professional tax", professionalTax);
+        validateNonNegative("Leave deduction", leaveDeduction);
 
         BigDecimal deductions = taxAmount
                 .add(pf)
@@ -571,7 +570,7 @@ public class PayrollService {
                 endDate,
                 gorle,
                 holidays) / HoursPayPolicy.DAY_MINUTES;
-        int expectedWorkMinutes = HoursPayPolicy.MONTHLY_SALARY_MINUTES;
+        int expectedWorkMinutes = businessDays * HoursPayPolicy.DAY_MINUTES;
 
         List<AttendanceRecord> records = attendanceRepository
                 .findByEmployee_IdAndAttendanceDateBetween(
@@ -613,7 +612,8 @@ public class PayrollService {
                 leaveRequestRepository.findByEmployee_IdAndStatus(employee.getId(), LeaveStatus.APPROVED),
                 records, effectiveStart, endDate, gorle, holidays, now);
         int paidLeaveMinutes = casualLeave.creditedMinutes();
-        int shortfallMinutes = Math.max(0, expectedWorkMinutes - payableWorkedMinutes - paidLeaveMinutes);
+        int shortfallMinutes = Math.max(
+                0, expectedWorkMinutes - payableWorkedMinutes - paidLeaveMinutes);
 
         int unpaidLeaveMinutes = calculateUnpaidLeaveMinutes(employee, payMonth);
 
@@ -626,13 +626,32 @@ public class PayrollService {
                         .setScale(2, RoundingMode.HALF_UP)
                 : ZERO.setScale(2, RoundingMode.HALF_UP);
 
+        int actualWorkingDays = (int) records.stream()
+                .filter(record -> record.getCheckInTime() != null
+                        && record.getAttendanceDate() != null
+                        && !record.getAttendanceDate().isAfter(now.toLocalDate()))
+                .map(AttendanceRecord::getAttendanceDate)
+                .distinct()
+                .count();
+
+        BigDecimal dailyEarnings = businessDays > 0
+                ? basicSalary.divide(BigDecimal.valueOf(businessDays), 2, RoundingMode.HALF_UP)
+                : ZERO;
+        BigDecimal dailyWorkingHours = actualWorkingDays > 0
+                ? BigDecimal.valueOf(workedMinutes)
+                        .divide(BigDecimal.valueOf(actualWorkingDays), 4, RoundingMode.HALF_UP)
+                        .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
+                : ZERO;
+
         if (expectedWorkMinutes <= 0) {
             return new PayrollAutoComponentsResponse(
                     employee.getId(),
                     employee.getEmployeeCode(),
                     payMonth,
+                    basicSalary.setScale(2, RoundingMode.HALF_UP),
                     businessDays,
                     presentDays,
+                    actualWorkingDays,
                     0,
                     workedMinutes,
                     payableWorkedMinutes,
@@ -641,10 +660,13 @@ public class PayrollService {
                     paidLeaveMinutes,
                     0,
                     overtimeMinutes,
+                    dailyEarnings,
+                    dailyWorkingHours,
                     ZERO.setScale(2, RoundingMode.HALF_UP),
                     ZERO.setScale(2, RoundingMode.HALF_UP),
                     unpaidLeaveMinutes,
-                    unpaidLeaveDeduction
+                    unpaidLeaveDeduction,
+                    basicSalary.setScale(2, RoundingMode.HALF_UP)
             );
         }
 
@@ -658,12 +680,20 @@ public class PayrollService {
 
         BigDecimal overtimeAmount = ZERO.setScale(2, RoundingMode.HALF_UP);
 
+        BigDecimal monthlyPayable = basicSalary
+                .subtract(leaveDeduction)
+                .add(overtimeAmount)
+                .max(ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
+
         return new PayrollAutoComponentsResponse(
                 employee.getId(),
                 employee.getEmployeeCode(),
                 payMonth,
+                basicSalary.setScale(2, RoundingMode.HALF_UP),
                 businessDays,
                 presentDays,
+                actualWorkingDays,
                 expectedWorkMinutes,
                 workedMinutes,
                 payableWorkedMinutes,
@@ -672,10 +702,13 @@ public class PayrollService {
                 paidLeaveMinutes,
                 shortfallMinutes,
                 overtimeMinutes,
-                leaveDeduction,
+                dailyEarnings,
+                dailyWorkingHours,
                 overtimeAmount,
+                leaveDeduction,
                 unpaidLeaveMinutes,
-                unpaidLeaveDeduction
+                unpaidLeaveDeduction,
+                monthlyPayable
         );
     }
 
@@ -754,6 +787,14 @@ public class PayrollService {
 
     private static boolean appliesToCompany(CompanyHoliday holiday, String companyCode) {
         String code = holiday.getCompanyCode();
-        return code == null || code.isBlank() || code.equalsIgnoreCase(companyCode);
+
+        if (code == null || code.isBlank() || code.equalsIgnoreCase(companyCode)) {
+            return true;
+        }
+
+        return "CYOND".equalsIgnoreCase(code)
+                && HoursPayPolicy.gorle(companyCode)
+                && holiday.getHolidayDate() != null
+                && holiday.getHolidayDate().getYear() == 2027;
     }
 }

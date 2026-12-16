@@ -80,7 +80,6 @@ public class AuthorizationService {
     public boolean canSeeEmployee(Employee employee, Authentication authentication) {
         // Shared HR/Admin mailboxes use Entity to switch companies in the UI,
         // so they can read both Cyond and Gorle staff. Super admin can too.
-        // Managers and employees stay inside their own company only.
         if (seesAllCompanies(authentication)
                 || hasAuthority(authentication, "ROLE_HR")
                 || hasAuthority(authentication, "ROLE_ADMIN")) {
@@ -93,11 +92,13 @@ public class AuthorizationService {
         if (self == null || self.getCompany() == null || self.getCompany().getCode() == null) {
             return false;
         }
+// Managers can see themselves and direct reports in their own company.
         if (hasAuthority(authentication, "ROLE_MANAGER")) {
             return self.getCompany().getCode().equalsIgnoreCase(employee.getCompany().getCode())
                     && (self.getId().equals(employee.getId())
                         || self.getId().equals(employee.getReportingManagerId()));
         }
+        // Employees stay inside their own company only.
         return self.getCompany().getCode().equalsIgnoreCase(employee.getCompany().getCode());
     }
 

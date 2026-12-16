@@ -47,6 +47,9 @@ public class AttendancePolicyService {
         if (record.getSessionStartedAt() != null) {
             now = record.getSessionStartedAt();
         }
+        // A new check-in ends the previous automatic-logout marker.
+        // The AUTO_LOGOUT audit entry preserves the historical event.
+        record.setBlueFlag(false);
         record.setLastActivityAt(now);
         if (AttendanceRules.isLateArrival(record.getCheckInTime().toLocalTime())
                 && !Boolean.TRUE.equals(record.getLateWarning())) {
@@ -62,6 +65,10 @@ public class AttendancePolicyService {
     }
 
     public void onCheckOut(AttendanceRecord record, Employee actor) {
+        onCheckOut(record, actor, false);
+    }
+
+    public void onCheckOut(AttendanceRecord record, Employee actor, boolean lunch) {
         LocalDateTime now = record.getCheckOutTime();
         int gap = AttendanceRules.countableInactiveMinutes(record.getLastActivityAt(), now);
         int idle = zero(record.getSessionIdleMinutes());
@@ -72,8 +79,14 @@ public class AttendancePolicyService {
         }
         record.setSessionIdleMinutes(0);
         record.setLastActivityAt(now);
+        if (lunch) {
+            record.setAttendanceStatus("LUNCH");
+        }
         applyMonthPenalties(record);
-        audit(record, actor, "CHECK_OUT", "Check-out at " + now);
+        audit(record, actor, lunch ? "LUNCH_START" : "CHECK_OUT",
+                lunch
+                        ? "Lunch started at " + now + ". Working hours are paused until check-in."
+                        : "Check-out at " + now + ".");
     }
 
     @Transactional
@@ -94,21 +107,22 @@ public class AttendancePolicyService {
             record.setLastActivityAt(now);
             return attendanceRepository.save(record);
         }
-        if (closeIfHeartbeatExpired(record, now)) {
-            return attendanceRepository.save(record);
-        }
         int gap = AttendanceRules.countableInactiveMinutes(
                 AttendanceRules.inactivityMeasuredFrom(record.getLastActivityAt(), record.getSessionStartedAt()),
                 now);
         if (gap > AttendanceRules.INACTIVE_LIMIT_MINUTES
                 && !AttendanceRules.duringInactivityGrace(now.toLocalTime())) {
-            record.setSessionIdleMinutes(zero(record.getSessionIdleMinutes()) + gap);
-            if (!Boolean.TRUE.equals(record.getYellowFlag())) {
-                record.setYellowFlag(true);
-                applyMonthPenalties(record);
-                audit(record, employee, "YELLOW_FLAG",
-                        "Chrome was inactive for " + gap + " minutes. Three yellow flags in a month deduct half a day.");
-            }
+            checkoutBecauseDesktopIdle(record);
+            return attendanceRepository.save(record);
+        }
+        if (gap >= AttendanceRules.CLIENT_INACTIVE_MINUTES) {
+            // Inactivity threshold reached: mark the session as inactive (yellow flag).
+            // Lunch breaks are not classified as inactivity because lunch records have
+            // a check-out time and are skipped above.
+            markInactiveChrome(record, gap);
+        } else if (Boolean.TRUE.equals(record.getYellowFlag())) {
+            // Activity resumed: clear the inactivity flag for the current session.
+            record.setYellowFlag(false);
         }
         record.setLastActivityAt(now);
         return attendanceRepository.save(record);
@@ -128,8 +142,58 @@ public class AttendancePolicyService {
         if (!now.isAfter(lastConfirmed.plusMinutes(AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
             return false;
         }
-        closeAt(record, lastConfirmed, "Automatic check-out at the last heartbeat after 30 minutes without a heartbeat.");
+        closeAt(record, lastConfirmed,
+                "Automatic check-out at the last heartbeat after 30 minutes without a heartbeat.");
         return true;
+    }
+
+    /**
+     * Stops the clock when the desktop has been idle. Work ends at the last
+     * activity, so the idle minutes are not added. The next check-in starts a new session.
+     */
+    public void checkoutBecauseDesktopIdle(AttendanceRecord record) {
+        if (record == null || record.getCheckInTime() == null || record.getCheckOutTime() != null) {
+            return;
+        }
+        LocalDateTime sessionStart = record.getSessionStartedAt() != null
+                ? record.getSessionStartedAt()
+                : record.getCheckInTime();
+        LocalDateTime at = AttendanceRules.inactivityMeasuredFrom(
+                record.getLastActivityAt(), sessionStart);
+        if (at == null || at.isBefore(record.getCheckInTime())) {
+            at = record.getCheckInTime();
+        }
+        AttendanceDay day = new AttendanceDay();
+        int closed = record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes();
+        day.restore(
+                record.getCheckInTime(),
+                null,
+                sessionStart,
+                closed,
+                record.getBreakMinutes() == null ? 0 : record.getBreakMinutes(),
+                record.getAttendanceStatus());
+        try {
+            day.checkOut(at);
+        } catch (IllegalStateException ex) {
+            return;
+        }
+        record.setCheckOutTime(day.lastCheckOut());
+        record.setSessionStartedAt(null);
+        record.setClosedWorkMinutes(day.closedWorkMinutes());
+        record.setBreakMinutes(day.breakMinutes());
+        record.setWorkMinutes(AttendanceRules.payableWorkMinutes(
+                day.closedWorkMinutes(), day.breakMinutes()));
+        record.setAttendanceStatus("IDLE");
+        record.setLastActivityAt(at);
+        record.setSessionIdleMinutes(0);
+        if (!Boolean.TRUE.equals(record.getYellowFlag())) {
+            record.setYellowFlag(true);
+            applyMonthPenalties(record);
+        }
+        audit(record, record.getEmployee(), "IDLE_CHECKOUT",
+                "Desktop idle for more than 30 minutes. Checked out at "
+                        + at
+                        + ". Check in again to continue.");
     }
 
     public void automaticLogout(AttendanceRecord record) {
@@ -161,10 +225,13 @@ public class AttendancePolicyService {
             record.setBreakMinutes(day.breakMinutes());
             int totalWorkedMinutes = record.isManualLunch()
                     ? day.closedWorkMinutes()
-                    : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes());
+                    : AttendanceRules.payableWorkMinutes(
+                            day.closedWorkMinutes(), day.breakMinutes());
 
-            record.setWorkMinutes(Math.min(AttendanceRules.WORK_MINUTES, totalWorkedMinutes));
-            record.setOvertimeMinutes(Math.max(0, totalWorkedMinutes - AttendanceRules.WORK_MINUTES));
+            // Credit up to 9 hours of presence; track overtime after 8 working hours.
+            record.setWorkMinutes(Math.min(AttendanceRules.PRESENCE_MINUTES, totalWorkedMinutes));
+            record.setOvertimeMinutes(Math.max(
+                    0, totalWorkedMinutes - AttendanceRules.WORK_MINUTES));
             record.setAttendanceStatus("CLOSED");
         } catch (IllegalStateException ex) {
             if (record.getCheckOutTime() == null) {

@@ -25,6 +25,7 @@ public class EmployeeRequest {
     private Boolean siteVisitor;
     private Long reportingManagerId;
     private Boolean starterAccount;
+    private String team;
 
         public String getCompanyCode() {
         return companyCode;
@@ -160,5 +161,13 @@ public class EmployeeRequest {
 
     public void setStarterAccount(Boolean starterAccount) {
         this.starterAccount = starterAccount;
+    }
+
+    public String getTeam() {
+        return team;
+    }
+
+    public void setTeam(String team) {
+        this.team = team;
     }
 }

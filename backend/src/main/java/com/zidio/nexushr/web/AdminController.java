@@ -6,6 +6,7 @@ import com.zidio.nexushr.domain.Employee;
 import com.zidio.nexushr.domain.RoleType;
 import com.zidio.nexushr.repository.CompanyHolidayRepository;
 import com.zidio.nexushr.service.AttendanceService;
+import com.zidio.nexushr.service.CompanyHolidayCalendar;
 import com.zidio.nexushr.service.EmployeeService;
 import com.zidio.nexushr.security.AuthorizationService;
 import org.springframework.http.HttpStatus;
@@ -195,9 +196,7 @@ public class AdminController {
         String own = authorizationService.ownCompanyCode(authentication);
         return companyHolidayRepository.findAll().stream()
                 .filter(holiday -> authorizationService.seesAllCompanies(authentication)
-                        || holiday.getCompanyCode() == null
-                        || holiday.getCompanyCode().isBlank()
-                        || (own != null && own.equalsIgnoreCase(holiday.getCompanyCode())))
+                        || CompanyHolidayCalendar.appliesToCompany(holiday, own))
                 .toList();
     }
 

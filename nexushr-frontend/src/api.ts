@@ -104,6 +104,7 @@ export interface EmployeeResponse {
   companyName: string;
   siteVisitor?: boolean;
   reportingManagerId?: number | null;
+  team?: string | null;
   hasProfilePhoto?: boolean;
 }
 
@@ -124,6 +125,7 @@ export interface EmployeeRequest {
   companyCode?: string;
   starterAccount?: boolean;
   reportingManagerId?: number;
+  team?: string | null;
 }
 
 export interface EmployeeLifecycleRequest {
@@ -965,6 +967,8 @@ export interface AttendanceMonthlySummaryResponse {
   payMonth: string;
   standardDailyMinutes: number;
   businessDays: number;
+  cyondBusinessDays: number;
+  gorleBusinessDays: number;
   totalEmployees: number;
   totalWorkedMinutes: number;
   totalExpectedMinutes: number;
@@ -976,8 +980,10 @@ export interface PayrollAutoComponentsResponse {
   employeeId: number;
   employeeCode: string;
   payMonth: string;
+  monthlyCtc: number;
   businessDays: number;
   presentDays: number;
+  actualWorkingDays: number;
   expectedWorkMinutes: number;
   workedMinutes: number;
   payableWorkedMinutes?: number;
@@ -985,10 +991,14 @@ export interface PayrollAutoComponentsResponse {
   paidLeaveMinutes: number;
   shortfallMinutes: number;
   overtimeMinutes: number;
-  leaveDeduction: number;
+  dailyEarnings: number;
+  dailyWorkingHours: number;
   overtimeAmount: number;
+  approvedCasualLeaveMinutes: number;
+  leaveDeduction: number;
   unpaidLeaveMinutes: number;
   unpaidLeaveDeduction: number;
+  monthlyPayable: number;
 }
 
 export interface PayrollEditRequest {

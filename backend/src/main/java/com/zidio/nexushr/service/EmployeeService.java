@@ -154,6 +154,9 @@ public class EmployeeService {
         if (request.getSiteVisitor() != null) {
             employee.setSiteVisitor(request.getSiteVisitor());
         }
+        if (request.getTeam() != null) {
+            employee.setTeam(request.getTeam().trim().isEmpty() ? null : request.getTeam().trim());
+        }
 
         if (request.getReportingManagerId() != null) {
             Employee manager = validateReportingManager(employee, request.getReportingManagerId());
@@ -358,6 +361,10 @@ public class EmployeeService {
                         org.springframework.http.HttpStatus.BAD_REQUEST,
                         "Select a reporting manager in the new company or clear the assignment", ex);
             }
+        }
+
+        if (request.getTeam() != null) {
+            employee.setTeam(request.getTeam().trim().isEmpty() ? null : request.getTeam().trim());
         }
 
         if (request.getPassword() != null

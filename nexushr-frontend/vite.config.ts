@@ -9,11 +9,11 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'https://hr.cyond.com',
+        target: 'http://localhost:8080',
         changeOrigin: true,
         secure: true,
         headers: {
-          Origin: 'https://hr.cyond.com',
+          Origin: 'http://localhost:5175',
         },
       },
     },

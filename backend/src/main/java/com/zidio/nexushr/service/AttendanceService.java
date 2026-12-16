@@ -268,7 +268,8 @@ public class AttendanceService {
         record.setAttendanceDate(today);
         applyDay(record, day);
         record.setLateArrivalMinutes(calculateLateArrivalMinutes(record.getCheckInTime()));
-        record.setOvertimeMinutes(calculateOvertimeMinutes(day.closedWorkMinutes()));
+        record.setOvertimeMinutes(calculateOvertimeMinutes(
+                AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes())));
         if (selfieAttached) {
             record.setSelfieCaptured(true);
         }
@@ -291,6 +292,11 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceRecord checkOut(Long employeeId, Long actorId, boolean selfieAttached) {
+        return checkOut(employeeId, actorId, selfieAttached, false);
+    }
+
+    @Transactional
+    public AttendanceRecord checkOut(Long employeeId, Long actorId, boolean selfieAttached, boolean lunch) {
 
         Employee employee = getActiveEmployee(employeeId);
         if (employee.isSiteVisitor() && !selfieAttached) {
@@ -329,11 +335,16 @@ public class AttendanceService {
         }
 
         applyDay(record, day);
+        if (lunch) {
+            record.setAttendanceStatus("LUNCH");
+        }
         if (attendancePolicyService != null) {
-            attendancePolicyService.onCheckOut(record, actor(actorId, employee));
+            attendancePolicyService.onCheckOut(record, actor(actorId, employee), lunch);
         }
         record.setOvertimeMinutes(calculateOvertimeMinutes(
-                record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes()));
+                AttendanceRules.payableWorkMinutes(
+                        record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes(),
+                        record.getBreakMinutes() == null ? 0 : record.getBreakMinutes())));
 
         if (record.getLateArrivalMinutes() == null) {
             record.setLateArrivalMinutes(
@@ -409,8 +420,9 @@ public class AttendanceService {
                 && !"INACTIVE".equals(status);
         String message = switch (status) {
             case "OPEN" -> "Checked in";
-            case "LUNCH" -> "Lunch in progress";
+            case "LUNCH" -> "On lunch. Check in when you are back.";
             case "CLOSED" -> "Checked out";
+            case "IDLE" -> "Checked out. The desktop was idle for more than 30 minutes. Check in again to continue.";
             case "INACTIVE" -> "Marked inactive. Check in or check out is missing.";
             default -> open ? "Checked in" : "Check in is missing";
         };
@@ -435,9 +447,36 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceRecord siteCheckIn(Long employeeId, String contentType, byte[] bytes) {
+        return siteCheckIn(employeeId, contentType, bytes, null, null, null, null);
+    }
+
+    @Transactional
+    public AttendanceRecord siteCheckIn(
+            Long employeeId,
+            String contentType,
+            byte[] bytes,
+            String siteTitle,
+            String siteLocation,
+            Double siteLatitude,
+            Double siteLongitude) {
         AttendanceRecord record = checkIn(employeeId, employeeId, true);
         saveSelfie(employeeId, LocalDate.now(COMPANY_ZONE), contentType, bytes, "CHECK_IN");
         record.setSelfieCaptured(true);
+        if (siteTitle != null && !siteTitle.isBlank()) {
+            record.setSiteTitle(siteTitle.trim());
+        }
+        if (siteLocation != null && !siteLocation.isBlank()) {
+            record.setSiteLocation(siteLocation.trim());
+        }
+        if (siteLatitude != null) {
+            record.setSiteLatitude(siteLatitude);
+        }
+        if (siteLongitude != null) {
+            record.setSiteLongitude(siteLongitude);
+        }
+        if (record.getSiteApprovalStatus() == null) {
+            record.setSiteApprovalStatus("PENDING");
+        }
         return attendanceRepository.save(record);
     }
 
@@ -507,14 +546,21 @@ public class AttendanceService {
                     record.getCheckInTime(), record.getCheckOutTime()));
         }
         int payable = AttendanceRules.payableWorkMinutes(closed, breakMinutes);
+        boolean automaticLogout = Boolean.TRUE.equals(record.getBlueFlag())
+                && "CLOSED".equalsIgnoreCase(record.getAttendanceStatus());
+        if (automaticLogout) {
+            payable = Math.min(AttendanceRules.PRESENCE_MINUTES, payable);
+        }
+        int overtime = calculateOvertimeMinutes(payable);
         int stored = record.getWorkMinutes() == null ? 0 : record.getWorkMinutes();
         int storedClosed = record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes();
-        if (stored == payable && storedClosed == closed) {
+        int storedOvertime = record.getOvertimeMinutes() == null ? 0 : record.getOvertimeMinutes();
+        if (stored == payable && storedClosed == closed && storedOvertime == overtime) {
             return;
         }
         record.setClosedWorkMinutes(closed);
         record.setWorkMinutes(payable);
-        record.setOvertimeMinutes(calculateOvertimeMinutes(payable));
+        record.setOvertimeMinutes(overtime);
     }
 
     // Forgotten check-outs are closed by the scheduled job, not while a page is loading.
@@ -1085,7 +1131,8 @@ public class AttendanceService {
             Set<LocalDate> holidays = companyHolidayCalendar == null
                     ? Set.of()
                     : companyHolidayCalendar.forCompany(holidayRows, companyCode);
-            int expectedWorkMinutes = HoursPayPolicy.MONTHLY_SALARY_MINUTES;
+            int expectedWorkMinutes = HoursPayPolicy.expectedMinutes(
+                    effectiveStart, endDate, gorle, holidays);
 
             List<AttendanceRecord> records = attendanceByEmployee.getOrDefault(employee.getId(), List.of());
 
@@ -1132,7 +1179,10 @@ public class AttendanceService {
                 continue;
             }
             BigDecimal monthlyCtc = yearlyCtc.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
-            CtcSalarySplit.Parts parts = CtcSalarySplit.split(monthlyCtc, payableWorkedMinutes + paidLeaveMinutes, expectedWorkMinutes);
+            CtcSalarySplit.Parts parts = CtcSalarySplit.split(
+                    monthlyCtc,
+                    payableWorkedMinutes + paidLeaveMinutes,
+                    HoursPayPolicy.MONTHLY_SALARY_MINUTES);
 
             BigDecimal incentives = payroll.getBonus() == null ? BigDecimal.ZERO : payroll.getBonus();
             BigDecimal grossSalary = parts.earnings().add(incentives).setScale(2, RoundingMode.HALF_UP);
@@ -1146,9 +1196,11 @@ public class AttendanceService {
             payroll.setEarnedGross(parts.earnings());
             payroll.setBonus(incentives);
             payroll.setOvertime(BigDecimal.ZERO);
-            BigDecimal pf = payroll.getPf() == null ? BigDecimal.ZERO : payroll.getPf();
-            BigDecimal insurance = payroll.getEsi() == null ? BigDecimal.ZERO : payroll.getEsi();
-            BigDecimal professionalTax = payroll.getPt() == null ? BigDecimal.ZERO : payroll.getPt();
+            PayrollDeductionPolicy.Components automaticDeductions =
+                    PayrollDeductionPolicy.calculate(employee, parts.earnings());
+            BigDecimal pf = automaticDeductions.pf();
+            BigDecimal insurance = automaticDeductions.insurance();
+            BigDecimal professionalTax = automaticDeductions.pt();
             BigDecimal taxAmount = payroll.getTaxAmount() == null ? BigDecimal.ZERO : payroll.getTaxAmount();
             BigDecimal otherDeductions = payroll.getOtherDeductions() == null ? BigDecimal.ZERO : payroll.getOtherDeductions();
             BigDecimal deductions = pf.add(taxAmount).add(insurance).add(professionalTax).add(otherDeductions);
@@ -1162,7 +1214,7 @@ public class AttendanceService {
             payroll.setDeductions(deductions);
             payroll.setNetSalary(netSalary);
 
-            payroll.setWorkingDays((int) records.stream().filter(r -> r.getCheckInTime() != null).count());
+            payroll.setWorkingDays(expectedWorkMinutes / HoursPayPolicy.PAID_WORK_MINUTES);
             payroll.setActualHours(BigDecimal.valueOf(workedMinutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
             payroll.setCasualLeave(BigDecimal.valueOf(casualLeave.approvedMinutes())
                     .divide(BigDecimal.valueOf(HoursPayPolicy.PAID_WORK_MINUTES), 2, RoundingMode.HALF_UP));
@@ -1356,8 +1408,6 @@ public class AttendanceService {
         YearMonth month = parsePayMonth(payMonth);
         LocalDate start = month.atDay(1);
         LocalDate end = month.atEndOfMonth();
-        int businessDays = HoursPayPolicy.expectedMinutes(start, end, false) / HoursPayPolicy.DAY_MINUTES;
-
         List<Employee> employees = employeeRepository
             .findByActiveTrueAndLifecycleStatus(EmployeeLifecycleStatus.ACTIVE);
 
@@ -1365,6 +1415,22 @@ public class AttendanceService {
         List<com.zidio.nexushr.domain.CompanyHoliday> holidayRows = companyHolidayCalendar == null
                 ? List.of()
                 : companyHolidayCalendar.between(start, end);
+
+        Set<LocalDate> cyondHolidays = companyHolidayCalendar == null
+                ? Set.of()
+                : companyHolidayCalendar.forCompany(holidayRows, "CYOND");
+        Set<LocalDate> gorleHolidays = companyHolidayCalendar == null
+                ? Set.of()
+                : companyHolidayCalendar.forCompany(holidayRows, "GORLE");
+
+        int cyondBusinessDays = HoursPayPolicy.expectedMinutes(
+                start, end, false, cyondHolidays) / HoursPayPolicy.DAY_MINUTES;
+        int gorleBusinessDays = HoursPayPolicy.expectedMinutes(
+                start, end, true, gorleHolidays) / HoursPayPolicy.DAY_MINUTES;
+
+        // Keep the legacy field aligned with CYOND; company-specific counts are also returned.
+        int businessDays = cyondBusinessDays;
+
         List<AttendanceRecord> allMonthAttendance =
                 attendanceRepository.findByAttendanceDateBetween(start, end);
         Map<Long, Integer> workedMinutesByEmployee = new HashMap<>();
@@ -1448,8 +1514,10 @@ public class AttendanceService {
 
         return new AttendanceMonthlySummaryResponse(
             payMonth,
-            AttendanceRules.WORK_MINUTES,
+            AttendanceRules.PRESENCE_MINUTES,
             businessDays,
+            cyondBusinessDays,
+            gorleBusinessDays,
             employees.size(),
             totalWorkedMinutes,
             totalExpectedMinutes,
@@ -1565,11 +1633,11 @@ public class AttendanceService {
         return AttendanceRules.lateArrivalMinutes(checkIn.toLocalTime());
     }
 
-    private int calculateOvertimeMinutes(int workMinutes) {
-        if (workMinutes <= AttendanceRules.WORK_MINUTES) {
+    private int calculateOvertimeMinutes(int paidMinutes) {
+        if (paidMinutes <= AttendanceRules.PRESENCE_MINUTES) {
             return 0;
         }
-        return workMinutes - AttendanceRules.WORK_MINUTES;
+        return paidMinutes - AttendanceRules.PRESENCE_MINUTES;
     }
 
     private LocalTime parseWorkdayStart() {
@@ -1745,5 +1813,28 @@ public class AttendanceService {
 
     private double roundHours(int minutes) {
         return Math.round((minutes / 60.0) * 100.0) / 100.0;
+    }
+
+    /**
+     * HR or Admin approves or rejects a site attendance record.
+     * Site attendance is submitted with siteApprovalStatus PENDING and must be
+     * reviewed before the working hours are counted as payable.
+     */
+    @Transactional
+    public AttendanceRecord updateSiteApproval(Long attendanceId, String status, String approverNote) {
+        if (attendanceId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Attendance id is required");
+        }
+        String normalized = status == null ? "" : status.trim().toUpperCase();
+        if (!"APPROVED".equals(normalized) && !"REJECTED".equals(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Site approval status must be APPROVED or REJECTED");
+        }
+        AttendanceRecord record = attendanceRepository.findById(attendanceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance record not found"));
+        record.setSiteApprovalStatus(normalized);
+        if (approverNote != null && !approverNote.isBlank()) {
+            record.setSiteApproverNote(approverNote.trim());
+        }
+        return attendanceRepository.save(record);
     }
 }

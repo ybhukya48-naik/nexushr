@@ -109,11 +109,14 @@ public class AuthController {
                 ? null
                 : employeeRepository.findByEmployeeCodeIgnoreCase(employeeCode).orElse(null);
         Employee byEmail = employeeRepository.findByEmailIgnoreCase(email).orElse(null);
+        Employee byPhone = phoneDigits.isBlank()
+                ? null
+                : employeeRepository.findFirstByPhoneDigits(phoneDigits).orElse(null);
         if (byCode != null && byEmail != null && !byCode.getId().equals(byEmail.getId())) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("message", "That email belongs to a different employee code"));
         }
-        Employee existing = byCode != null ? byCode : byEmail;
+        Employee existing = byCode != null ? byCode : byEmail != null ? byEmail : byPhone;
         if (existing != null) {
             return saveOwnCredentials(existing, fullName, email, phone, password);
         }
@@ -252,6 +255,7 @@ public class AuthController {
 
         try {
             List<Object[]> rows = employeeRepository.findLoginMatches(normalizedUsername);
+            boolean unsetPasswordFound = false;
             for (Object[] row : rows) {
                 String life = text(row, 5);
                 if (!isActiveFlag(row.length > 4 ? row[4] : null)
@@ -263,6 +267,9 @@ public class AuthController {
                 if (storedHash == null
                         || storedHash.isBlank()
                         || ExcelPayrollService.UNSET_PASSWORD_HASH.equals(storedHash)) {
+                    if (ExcelPayrollService.UNSET_PASSWORD_HASH.equals(storedHash)) {
+                        unsetPasswordFound = true;
+                    }
                     continue;
                 }
                 if (!passwordMatches(request.password(), storedHash)) {
@@ -290,6 +297,13 @@ public class AuthController {
                 boolean mustChange = isActiveFlag(row.length > 8 ? row[8] : null);
                 boolean profileDone = row.length <= 9 || isActiveFlag(row[9]);
                 return ResponseEntity.ok(new AuthDtos.LoginResponse(token, role, name, mustChange, profileDone));
+            }
+
+            if (unsetPasswordFound) {
+                return ResponseEntity.status(401).body(Map.of(
+                        "message",
+                        "Your password is not saved yet. Create your profile using your employee code and own email."
+                ));
             }
 
             return ResponseEntity.status(401).body(Map.of("message", "Username or password might be incorrect."));
@@ -338,6 +352,7 @@ public class AuthController {
         } catch (NumberFormatException ex) {
             return null;
         }
+
     }
 
     private boolean passwordMatches(String rawPassword, String storedHash) {

@@ -97,7 +97,9 @@ class AttendanceInactivityServiceTest {
         assertThat(missed.getAttendanceStatus()).isEqualTo("CLOSED");
         assertThat(missed.getWorkMinutes()).isEqualTo(
                 AttendanceRules.payableWorkMinutes(
-                        AttendanceRules.sessionMinutes(yesterday.atTime(10, 15, 21), yesterday.atTime(10, 15, 21).plusHours(4)),
+                        AttendanceRules.sessionMinutes(
+                                yesterday.atTime(10, 15, 21),
+                                yesterday.atTime(10, 15, 21).plusHours(4)),
                         0));
         assertThat(stillWorking.getCheckOutTime()).isNull();
     }
@@ -146,5 +148,59 @@ class AttendanceInactivityServiceTest {
         assertThat(record.getAttendanceStatus()).isEqualTo("CLOSED");
         assertThat(record.getWorkMinutes()).isEqualTo(AttendanceRules.WORK_MINUTES);
         assertThat(record.getOvertimeMinutes()).isZero();
+    }
+
+    @Test
+    void alertChromeInactive_checksOutWhenTheDesktopIsIdleMoreThanThirtyMinutes() {
+        Employee employee = new Employee();
+        employee.setId(7L);
+        employee.setFullName("Bhukya Yakub");
+
+        LocalDateTime now = LocalDateTime.now(AttendanceService.COMPANY_ZONE);
+        LocalDateTime lastActivity = now.minusMinutes(45);
+
+        AttendanceRecord idle = new AttendanceRecord();
+        idle.setId(3L);
+        idle.setEmployee(employee);
+        idle.setAttendanceDate(now.toLocalDate());
+        idle.setCheckInTime(now.minusHours(2));
+        idle.setSessionStartedAt(idle.getCheckInTime());
+        idle.setLastActivityAt(lastActivity);
+        idle.setAttendanceStatus("OPEN");
+        idle.setClosedWorkMinutes(0);
+        idle.setBreakMinutes(0);
+
+        AttendanceRecord active = new AttendanceRecord();
+        active.setId(4L);
+        active.setEmployee(employee);
+        active.setAttendanceDate(now.toLocalDate());
+        active.setCheckInTime(now.minusHours(1));
+        active.setSessionStartedAt(active.getCheckInTime());
+        active.setLastActivityAt(now.minusMinutes(5));
+        active.setAttendanceStatus("OPEN");
+        active.setClosedWorkMinutes(0);
+        active.setBreakMinutes(0);
+
+        when(attendanceRepository.findByAttendanceDate(now.toLocalDate()))
+                .thenReturn(List.of(idle, active));
+        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(any(), any(), any()))
+                .thenReturn(List.of());
+        when(notificationRepository.existsByEmployeeIdAndNotificationTypeAndMessageContaining(
+                any(), any(NotificationType.class), any())).thenReturn(true);
+
+        AttendancePolicyService policy = new AttendancePolicyService(
+                attendanceRepository, auditRepository, selfieRepository, employeeRepository);
+        AttendanceInactivityService service = new AttendanceInactivityService(
+                employeeRepository,
+                attendanceRepository,
+                notificationRepository,
+                notificationService,
+                policy);
+
+        service.alertChromeInactive();
+
+        assertThat(idle.getCheckOutTime()).isEqualTo(lastActivity);
+        assertThat(idle.getAttendanceStatus()).isEqualTo("IDLE");
+        assertThat(active.getCheckOutTime()).isNull();
     }
 }

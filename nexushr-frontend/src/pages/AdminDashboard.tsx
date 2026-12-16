@@ -6,9 +6,36 @@ import {
   type AdminEmployeeRow,
   type EmployeeResponse,
 } from "../api";
+import {
+  checkOut,
+  officeCheckIn,
+  startLunch,
+  endLunch,
+  getAttendanceByDate,
+  dayCountedSeconds,
+  dayExtraSeconds,
+  formatHoursSeconds,
+  isLunchBreak,
+  isWindowsComputer,
+  type AttendanceRecord,
+} from "./Attendance";
 import { asWorkspaceCompany, getWorkspaceCompany } from "../utils/workspace";
-import { checkOut, officeCheckIn, startLunch, endLunch, getEmployeeAttendance, isWindowsComputer, clockedWorkMinutes, type AttendanceRecord } from "./Attendance";
 import "./Dashboard.css";
+
+function todayIso() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function formatTimer(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds);
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
 
 function formatClock(value?: string | null) {
   if (!value) {
@@ -30,10 +57,38 @@ function punchLine(row: AdminEmployeeRow) {
   if (!row.checkInTime) {
     return "No check-in";
   }
+  if (row.attendanceStatus === "LUNCH") {
+    return `In ${formatClock(row.checkInTime)} · On lunch`;
+  }
+  if (row.attendanceStatus === "IDLE") {
+    return `In ${formatClock(row.checkInTime)} · Idle checkout ${formatClock(row.checkOutTime)}`;
+  }
   if (!row.checkOutTime) {
     return `In ${formatClock(row.checkInTime)} · Still in`;
   }
   return `In ${formatClock(row.checkInTime)} · Out ${formatClock(row.checkOutTime)}`;
+}
+
+function statusLabel(status?: string | null) {
+  switch ((status || "").toUpperCase()) {
+    case "OPEN":
+      return "Still in";
+    case "LUNCH":
+      return "On lunch";
+    case "IDLE":
+      return "Idle checkout";
+    case "CLOSED":
+      return "Checked out";
+    case "INACTIVE":
+      return "Inactive";
+    case "BLUE_FLAG":
+      return "Missed checkout";
+    case "NONE":
+    case "":
+      return "No punch";
+    default:
+      return status || "No punch";
+  }
 }
 
 const TEAM_ORDER = ["HR", "TEAM-A", "TEAM-B", "TEAM-D", "TEAM-E", "TEAM-G", "Architecture", "Admin", "Operations", "Sales", "Software", "Technical"];
@@ -61,16 +116,16 @@ export default function AdminDashboard() {
   const company = getWorkspaceCompany();
   const [rows, setRows] = useState<AdminEmployeeRow[]>([]);
   const [me, setMe] = useState<EmployeeResponse | null>(null);
+  const [myRecord, setMyRecord] = useState<AttendanceRecord | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
-  const [selfRecord, setSelfRecord] = useState<AttendanceRecord | null>(null);
-  const [selfHistory, setSelfHistory] = useState<AttendanceRecord[]>([]);
   const [punching, setPunching] = useState(false);
-  const [selfReady, setSelfReady] = useState(false);
+  const [punchNote, setPunchNote] = useState("");
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -78,12 +133,19 @@ export default function AdminDashboard() {
     let cancelled = false;
     setLoading(true);
     setError("");
-    void getAdminOverview()
-      .then((overview) => {
+    void Promise.all([
+      getAdminOverview(),
+      getCurrentEmployee().catch(() => null),
+      getAttendanceByDate(todayIso()).catch(() => [] as AttendanceRecord[]),
+    ])
+      .then(([overview, person, attendance]) => {
         if (cancelled) {
           return;
         }
         setRows(overview.rows ?? []);
+        setMe(person);
+        const rows = Array.isArray(attendance) ? attendance : [];
+        setMyRecord(person?.id ? rows.find((r) => r.employee?.id === person.id) ?? null : null);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -98,57 +160,7 @@ export default function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [company]);
-
-  useEffect(() => {
-    let active = true;
-    void getCurrentEmployee()
-      .then((person) => { if (active) setMe(person); })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Unable to load your profile.");
-      });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!me) return;
-    let active = true;
-    const refresh = () => {
-      void getEmployeeAttendance(me.id).then((history) => {
-        if (!active) return;
-        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-        setSelfHistory(history);
-        setSelfRecord(history.find((row) => row.attendanceDate?.slice(0, 10) === today) ?? null);
-        setSelfReady(true);
-      }).catch((err) => {
-        if (!active) return;
-        setSelfReady(false);
-        setError(err instanceof Error ? err.message : "Unable to load your attendance.");
-      });
-    };
-    refresh();
-    window.addEventListener("nexushr-attendance-refresh", refresh);
-    return () => {
-      active = false;
-      window.removeEventListener("nexushr-attendance-refresh", refresh);
-    };
-  }, [me]);
-
-  async function punchSelf(action: "in" | "out" | "start" | "end") {
-    setPunching(true);
-    setError("");
-    try {
-      const saved = await (action === "in" ? officeCheckIn() : action === "out" ? checkOut() : action === "start" ? startLunch() : endLunch());
-      setSelfRecord(saved);
-      if (me) {
-        setSelfHistory(await getEmployeeAttendance(me.id));
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save attendance.");
-    } finally {
-      setPunching(false);
-    }
-  }
+  }, [company, refreshTick]);
 
   const people = rows.filter((row) => !company || asWorkspaceCompany(row.company) === company);
   const active = people.filter((row) => row.active);
@@ -156,29 +168,67 @@ export default function AdminDashboard() {
   const managers = active.filter((row) => row.role === "MANAGER" && !isChairman(row));
   const staff = active.filter((row) => row.role === "EMPLOYEE");
   const hr = active.filter((row) => row.role === "HR" || row.role === "ADMIN" || row.role === "SUPER_ADMIN");
-  const checkedIn = active.filter((row) => row.checkInTime);
+  const checkedIn = active.filter((row) => row.checkInTime && !row.checkOutTime);
   const signedInToday = staff.filter((row) => row.checkInTime);
+  const onLunch = active.filter((row) => row.attendanceStatus === "LUNCH");
+  const idleOut = active.filter((row) => row.attendanceStatus === "IDLE");
   const missingCheckIn = active.filter((row) => !row.checkInTime);
-  const missingCheckOut = active.filter((row) => row.checkInTime && !row.checkOutTime);
+  const missingCheckOut = active.filter((row) => row.checkInTime && !row.checkOutTime && row.attendanceStatus !== "LUNCH");
   const companyName = company === "GORLE" ? "Gorle Group" : "CYOND";
   const displayName = me?.fullName?.trim() || "Admin";
-  const worked = clockedWorkMinutes(selfRecord ?? undefined, now);
-  const monthPrefix = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).format(now);
-  const monthHistory = selfHistory.filter((row) => String(row.attendanceDate).startsWith(monthPrefix));
-  const monthWorked = monthHistory.reduce((total, row) => total + clockedWorkMinutes(row, now), 0);
-  const monthExtra = monthHistory.reduce((total, row) => total + Math.max(0, clockedWorkMinutes(row, now) - 480), 0);
-  const historyWorked = selfHistory.reduce((total, row) => total + clockedWorkMinutes(row, now), 0);
-  const lunch = (selfRecord?.breakMinutes ?? 0) + (selfRecord?.lunchStartedAt
-    ? Math.max(0, Math.floor((now.getTime() - new Date(selfRecord.lunchStartedAt).getTime()) / 60000))
-    : 0);
-  const hours = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-
   function reportsOf(person: AdminEmployeeRow, chairman: boolean) {
     const direct = people.filter((row) => row.reportingManagerId === person.id);
     if (chairman && direct.length === 0) {
       return managers.filter((row) => row.company === person.company);
     }
     return direct;
+  }
+
+  const windowsPunch = isWindowsComputer();
+  const selfOpen = Boolean(myRecord?.checkInTime && !myRecord?.checkOutTime);
+  const selfOut = Boolean(myRecord?.checkOutTime);
+  const selfIdleOut = myRecord?.attendanceStatus === "IDLE" && selfOut;
+  const selfOnLunch = isLunchBreak(myRecord, now);
+  const finishedDay = selfOut && !selfOnLunch && !selfIdleOut;
+  const dayFull = dayCountedSeconds(myRecord, now) >= 9 * 60 * 60;
+  const extraSeconds = dayExtraSeconds(myRecord, now);
+  const lunchStarted = selfOnLunch ? new Date(String(myRecord?.checkOutTime)).getTime() : 0;
+  const lunchSeconds = lunchStarted ? Math.max(0, Math.floor((now.getTime() - lunchStarted) / 1000)) : 0;
+  const workSeconds =
+    dayCountedSeconds(myRecord, now) + dayExtraSeconds(myRecord, now);
+  const inactivitySeconds = (myRecord?.sessionIdleMinutes ?? 0) * 60;
+
+  async function punchSelf(kind: "out" | "in" | "lunch-start" | "lunch-end") {
+    if (!me) return;
+
+    setPunching(true);
+    setPunchNote("");
+
+    try {
+      const saved = await (
+        kind === "out" ? checkOut()
+        : kind === "in" ? officeCheckIn()
+        : kind === "lunch-start" ? startLunch()
+        : endLunch()
+      );
+
+      setMyRecord(saved);
+      setPunchNote(
+        kind === "out" ? "Checked out."
+        : kind === "in" ? "Checked in."
+        : kind === "lunch-start" ? "Lunch started. Working hours are paused."
+        : "Lunch ended. Working hours continue."
+      );
+      setRefreshTick((value) => value + 1);
+    } catch (err) {
+      setPunchNote(
+        err instanceof Error
+          ? err.message.replace(/^Attendance API failed:\s*/i, "")
+          : "The attendance action could not be saved."
+      );
+    } finally {
+      setPunching(false);
+    }
   }
 
   return (
@@ -196,20 +246,7 @@ export default function AdminDashboard() {
 
       {error && <p className="page-alert">{error}</p>}
 
-      <section className="hr-card">
-        <h3>My attendance</h3>
-        <p>{!selfReady ? "Attendance loading or unavailable" : selfRecord?.lunchStartedAt ? "Lunch in progress" : selfRecord?.checkInTime && !selfRecord.checkOutTime ? "Checked in" : selfRecord?.checkOutTime ? "Checked out" : "Not checked in"}</p>
-        <p>Today: {hours(worked)} · Lunch: {hours(lunch)} · Today extra: {hours(Math.max(0, worked - 480))}</p>
-        <p>This month: {hours(monthWorked)} · Extra: {hours(monthExtra)} · History: {hours(historyWorked)} across {selfHistory.length} days</p>
-        <div className="attendance-actions">
-          <button type="button" disabled={punching || !selfReady || !me || !isWindowsComputer() || Boolean(selfRecord?.checkInTime && !selfRecord.checkOutTime)} onClick={() => void punchSelf("in")}>Check in</button>
-          <button type="button" disabled={punching || !selfReady || !me || !isWindowsComputer() || !selfRecord?.checkInTime || Boolean(selfRecord.checkOutTime || selfRecord.lunchStartedAt)} onClick={() => void punchSelf("out")}>Check out</button>
-          <button type="button" disabled={punching || !selfReady || !me || !isWindowsComputer() || !selfRecord?.checkInTime || Boolean(selfRecord.checkOutTime || selfRecord.lunchStartedAt)} onClick={() => void punchSelf("start")}>Start lunch</button>
-          <button type="button" disabled={punching || !selfReady || !me || !isWindowsComputer() || !selfRecord?.lunchStartedAt} onClick={() => void punchSelf("end")}>End lunch</button>
-        </div>
-        {!isWindowsComputer() && <p>Attendance controls require a Windows or Mac computer.</p>}
-        {selfRecord?.lunchStartedAt && <p>End lunch before checking out.</p>}
-      </section>
+
 
       <section className="hr-kpis">
         <button type="button" onClick={() => navigate("/employees")}>
@@ -233,8 +270,13 @@ export default function AdminDashboard() {
           <em>founder</em>
         </button>
         <button type="button" onClick={() => navigate("/attendance")}>
-          <span>Checked in</span>
+          <span>Still in</span>
           <strong>{checkedIn.length}</strong>
+          <em>checked in now</em>
+        </button>
+        <button type="button" onClick={() => navigate("/attendance")}>
+          <span>On lunch</span>
+          <strong>{onLunch.length}</strong>
           <em>today</em>
         </button>
         <button type="button" onClick={() => navigate("/attendance")}>
@@ -243,10 +285,49 @@ export default function AdminDashboard() {
           <em>today</em>
         </button>
         <button type="button" onClick={() => navigate("/attendance")}>
-          <span>Missing check-out</span>
+          <span>Still open</span>
           <strong>{missingCheckOut.length}</strong>
-          <em>still in</em>
+          <em>not checked out</em>
         </button>
+        <button type="button" onClick={() => navigate("/attendance")}>
+          <span>Idle checkout</span>
+          <strong>{idleOut.length}</strong>
+          <em>30+ min idle</em>
+        </button>
+      </section>
+
+      <section className="hr-card hr-lunch">
+        <div>
+          <strong>My attendance</strong>
+          <p className="hr-empty">Check out does not start lunch. Click Start lunch yourself. After 9 hours, check out and extra hours show here.</p>
+        </div>
+        <div className="hr-timer" aria-live="polite">
+          <span>{selfIdleOut ? "Checked out" : selfOnLunch ? "Lunch timer" : finishedDay && dayFull ? "Extra hours" : finishedDay ? "Checked out" : "Work timer"}</span>
+          <strong>{selfOnLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
+          <em>{selfIdleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : selfOnLunch ? "1 hour is paid. Extra time stays a break." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
+        </div>
+        <div className="attendance-actions">
+          <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>
+            Check in
+          </button>
+          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !selfOpen} onClick={() => void punchSelf("out")}>
+            Check out
+          </button>
+          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !selfOpen || dayFull} onClick={() => void punchSelf("lunch-start")}>
+            Start lunch
+          </button>
+          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !selfOnLunch} onClick={() => void punchSelf("lunch-end")}>
+            End lunch
+          </button>
+        </div>
+        {!windowsPunch && <p className="hr-empty">Check in and check out work on a Windows or Mac computer.</p>}
+        <div className="hr-attendance-meta">
+          <span>Working hours: {formatTimer(workSeconds)}</span>
+          <span>Lunch: {selfOnLunch ? formatTimer(lunchSeconds) : `${myRecord?.breakMinutes ?? 0}m`}</span>
+          <span>Inactivity: {formatTimer(inactivitySeconds)}</span>
+          <span>Overtime: {formatHoursSeconds(extraSeconds)}</span>
+        </div>
+        {punchNote && <p className="hr-empty">{punchNote}</p>}
       </section>
 
       <section className="hr-card">
@@ -292,7 +373,7 @@ export default function AdminDashboard() {
           <h3>Checked in today</h3>
         </div>
         <p>
-          {companyName} employees who checked in today.
+          {companyName} employees who checked in today. Check out does not start lunch. Idle over 30 minutes checks them out.
         </p>
         {loading ? (
           <p className="hr-empty">Loading today's check-ins...</p>
@@ -305,6 +386,7 @@ export default function AdminDashboard() {
                 <span>
                   <strong>{person.fullName}</strong>
                   {person.employeeCode ? ` · ${person.employeeCode}` : ""}
+                  {` · ${statusLabel(person.attendanceStatus)}`}
                 </span>
                 <span>{punchLine(person)}</span>
               </li>

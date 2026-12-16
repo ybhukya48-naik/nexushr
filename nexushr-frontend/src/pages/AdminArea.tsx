@@ -65,7 +65,17 @@ function AdminCompanies() {
                     </td>
                     <td>{person.role}</td>
                     <td>{person.designation || "—"}</td>
-                    <td>{person.checkInTime ? "Checked in" : "No check-in"}</td>
+                    <td>{
+                      !person.checkInTime
+                        ? "No check-in"
+                        : person.attendanceStatus === "LUNCH"
+                          ? "On lunch"
+                          : person.attendanceStatus === "IDLE"
+                            ? "Idle checkout"
+                            : person.checkOutTime
+                              ? "Checked out"
+                              : "Still in"
+                    }</td>
                   </tr>
                 ))}
               </tbody>
@@ -87,10 +97,9 @@ function AdminRoles() {
     ["Employee", "Their own profile and attendance."],
   ];
   return (
-    <div className="admin-page">
+    <div className="admin-page roles-page">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Access</p>
           <h2>Roles and permissions</h2>
           <p>These roles are enforced by the server. Hiding a page is not the lock.</p>
         </div>

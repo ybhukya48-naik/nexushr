@@ -13,9 +13,9 @@ import java.util.Set;
 public final class HoursPayPolicy {
 
     public static final int DAY_MINUTES = 9 * 60;
-    public static final int PAID_WORK_MINUTES = DAY_MINUTES;
+    public static final int PAID_WORK_MINUTES = AttendanceRules.PRESENCE_MINUTES;
     public static final int PAYROLL_HALF_DAY_MINUTES = PAID_WORK_MINUTES / 2;
-    /** Standard salary-hour denominator: 26 working days x 9-hour presence. */
+    /** Legacy divisor retained for compatibility; monthly payroll uses scheduled days. */
     public static final int MONTHLY_SALARY_MINUTES = 26 * DAY_MINUTES;
 
     private HoursPayPolicy() {

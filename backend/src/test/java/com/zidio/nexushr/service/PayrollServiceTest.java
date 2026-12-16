@@ -104,7 +104,7 @@ class PayrollServiceTest {
     }
 
     @Test
-    void monthlySalaryUsesHourlyRateFromTwentySixNineHourDays() {
+    void monthlySalaryUsesHourlyRateFromCalendarNineHourDays() {
         employee.setAnnualCtc(new BigDecimal("600000"));
         List<AttendanceRecord> attendance = new java.util.ArrayList<>();
         int remaining = 2591;
@@ -130,8 +130,8 @@ class PayrollServiceTest {
 
         PayrollRecord result = payrollService.create(request);
 
-        assertThat(result.getExpectedWorkMinutes()).isEqualTo(26 * 9 * 60);
-        assertThat(result.getEarnedGross()).isEqualByComparingTo("9227.21");
+        assertThat(result.getExpectedWorkMinutes()).isEqualTo(25 * 9 * 60);
+        assertThat(result.getEarnedGross()).isEqualByComparingTo("9596.30");
     }
 
     @Test
@@ -161,10 +161,10 @@ class PayrollServiceTest {
         PayrollRecord result = payrollService.create(request);
 
         assertThat(result.getWorkedMinutes()).isEqualTo(720);
-        assertThat(result.getEarnedGross()).isEqualByComparingTo("2564.10");
-        assertThat(result.getGrossSalary()).isEqualByComparingTo("2564.10");
+        assertThat(result.getEarnedGross()).isEqualByComparingTo("2666.67");
+        assertThat(result.getGrossSalary()).isEqualByComparingTo("2666.67");
         assertThat(result.getDeductions()).isEqualByComparingTo("100.00");
-        assertThat(result.getNetSalary()).isEqualByComparingTo("2464.10");
+        assertThat(result.getNetSalary()).isEqualByComparingTo("2566.67");
     }
 
     @Test
@@ -252,7 +252,7 @@ class PayrollServiceTest {
         attendance.setCheckInTime(LocalDateTime.of(2026, 9, 1, 9, 0));
         attendance.setCheckOutTime(LocalDateTime.of(2026, 9, 1, 18, 0));
         attendance.setWorkMinutes(480);
-        attendance.setOvertimeMinutes(60);
+        attendance.setOvertimeMinutes(0);
         when(employeeRepository.findById(4L)).thenReturn(Optional.of(employee));
         when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(
                 eq(4L), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(attendance));
@@ -265,7 +265,7 @@ class PayrollServiceTest {
         assertThat(result.getWorkingDays()).isEqualTo(1);
         assertThat(result.getActualHours()).isEqualByComparingTo("9.00");
         assertThat(result.getEarnedGross()).isEqualByComparingTo("3846.15");
-        assertThat(result.getOvertimeMinutes()).isEqualTo(60);
+        assertThat(result.getOvertimeMinutes()).isZero();
         assertThat(result.getOvertime()).isEqualByComparingTo("0");
         assertThat(payrollService.autoComponents(4L, "2026-09").overtimeAmount()).isEqualByComparingTo("0");
     }

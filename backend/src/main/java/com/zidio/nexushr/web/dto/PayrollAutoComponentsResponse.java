@@ -6,8 +6,10 @@ public record PayrollAutoComponentsResponse(
         Long employeeId,
         String employeeCode,
         String payMonth,
+        BigDecimal monthlyCtc,
         int businessDays,
         int presentDays,
+        int actualWorkingDays,
         int expectedWorkMinutes,
         int workedMinutes,
         int payableWorkedMinutes,
@@ -16,8 +18,11 @@ public record PayrollAutoComponentsResponse(
         int paidLeaveMinutes,
         int shortfallMinutes,
         int overtimeMinutes,
-        BigDecimal leaveDeduction,
+        BigDecimal dailyEarnings,
+        BigDecimal dailyWorkingHours,
         BigDecimal overtimeAmount,
+        BigDecimal leaveDeduction,
         int unpaidLeaveMinutes,
-        BigDecimal unpaidLeaveDeduction) {
+        BigDecimal unpaidLeaveDeduction,
+        BigDecimal monthlyPayable) {
 }

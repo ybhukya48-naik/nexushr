@@ -101,6 +101,24 @@ public class AttendanceRecord {
     @Column(name = "selfie_captured", nullable = false)
     private Boolean selfieCaptured = false;
 
+    @Column(name = "site_title", length = 200)
+    private String siteTitle;
+
+    @Column(name = "site_location", length = 500)
+    private String siteLocation;
+
+    @Column(name = "site_latitude")
+    private Double siteLatitude;
+
+    @Column(name = "site_longitude")
+    private Double siteLongitude;
+
+    @Column(name = "site_approval_status", length = 20)
+    private String siteApprovalStatus;
+
+    @Column(name = "site_approver_note", length = 500)
+    private String siteApproverNote;
+
     public Long getId() {
         return id;
     }
@@ -325,5 +343,53 @@ public class AttendanceRecord {
 
     public void setSelfieCaptured(Boolean selfieCaptured) {
         this.selfieCaptured = selfieCaptured;
+    }
+
+    public String getSiteTitle() {
+        return siteTitle;
+    }
+
+    public void setSiteTitle(String siteTitle) {
+        this.siteTitle = siteTitle;
+    }
+
+    public String getSiteLocation() {
+        return siteLocation;
+    }
+
+    public void setSiteLocation(String siteLocation) {
+        this.siteLocation = siteLocation;
+    }
+
+    public Double getSiteLatitude() {
+        return siteLatitude;
+    }
+
+    public void setSiteLatitude(Double siteLatitude) {
+        this.siteLatitude = siteLatitude;
+    }
+
+    public Double getSiteLongitude() {
+        return siteLongitude;
+    }
+
+    public void setSiteLongitude(Double siteLongitude) {
+        this.siteLongitude = siteLongitude;
+    }
+
+    public String getSiteApprovalStatus() {
+        return siteApprovalStatus;
+    }
+
+    public void setSiteApprovalStatus(String siteApprovalStatus) {
+        this.siteApprovalStatus = siteApprovalStatus;
+    }
+
+    public String getSiteApproverNote() {
+        return siteApproverNote;
+    }
+
+    public void setSiteApproverNote(String siteApproverNote) {
+        this.siteApproverNote = siteApproverNote;
     }
 }

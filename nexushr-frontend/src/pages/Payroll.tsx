@@ -346,6 +346,7 @@ export default function Payroll() {
           esi: toOptionalNumber(insurance),
           pt: toOptionalNumber(professionalTax),
           tds: toOptionalNumber(tds),
+          leaveDeduction: toOptionalNumber(leaveDeduction),
           otherDeductions: toOptionalNumber(otherDeductions),
         });
       }
@@ -685,17 +686,27 @@ export default function Payroll() {
                 {autoComponents && (
                   <div className="payroll-attendance-summary">
                     <strong>
-                      Attendance calculation for {autoComponents.employeeCode}
+                      Attendance &amp; CTC calculation for {autoComponents.employeeCode}
                     </strong>
+                    <div className="payroll-breakdown-grid">
+                      <div><span>Monthly CTC</span><strong>{money(autoComponents.monthlyCtc)}</strong></div>
+                      <div><span>Total working days</span><strong>{autoComponents.businessDays}</strong></div>
+                      <div><span>Actual working days</span><strong>{autoComponents.actualWorkingDays}</strong></div>
+                      <div><span>Total working hours</span><strong>{(autoComponents.workedMinutes / 60).toFixed(2)}h</strong></div>
+                      <div><span>Daily working hours</span><strong>{autoComponents.dailyWorkingHours.toFixed(2)}h</strong></div>
+                      <div><span>Daily earnings</span><strong>{money(autoComponents.dailyEarnings)}</strong></div>
+                      <div><span>Overtime earnings</span><strong>{money(autoComponents.overtimeAmount)}</strong></div>
+                      <div className="payroll-payable"><span>Monthly payable salary</span><strong>{money(autoComponents.monthlyPayable)}</strong></div>
+                    </div>
                     <span>
-                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)}; standard salary divisor {hoursMinutes(autoComponents.expectedWorkMinutes)}; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
+                      {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)}; expected monthly hours {hoursMinutes(autoComponents.expectedWorkMinutes)}; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
                       {ctc.trim() ? ` Yearly CTC ${money(Number(ctc))}. One month is ${money(Number(ctc) / 12)}.` : selectedEmployeeData?.annualCtc != null ? ` Stored yearly CTC ${money(selectedEmployeeData.annualCtc)}. One month is ${money(selectedEmployeeData.annualCtc / 12)}.` : selectedEmployeeData?.baseSalary ? ` Legacy monthly salary ${money(selectedEmployeeData.baseSalary)}.` : " Enter or save a yearly CTC before pay can be calculated."}
                     </span>
                     <span>
-                      Monthly salary is calculated from the total eligible working hours for this entire month. Daily punches are combined; one day is never calculated or saved separately.
+                      Monthly salary is calculated from total eligible working hours for the entire month. Daily punches are combined; one day is never calculated or saved separately.
                     </span>
                     <span>
-                      Overtime {hoursMinutes(autoComponents.overtimeMinutes)} is shown separately and is not added to CTC earnings.
+                      Daily earnings are based on monthly salary divided by this employee's scheduled working days. Overtime {hoursMinutes(autoComponents.overtimeMinutes)} is shown separately and is not added to CTC earnings.
                     </span>
                   </div>
                 )}
@@ -716,11 +727,7 @@ export default function Payroll() {
                 ? Math.min(1, Math.max(0, ((autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes) / autoComponents.expectedWorkMinutes))
                 : 0;
             const earned = monthAmount * ratio;
-            const unpaidLeaveDeduction = !autoFromAttendance
-              ? Number(autoComponents?.unpaidLeaveDeduction ?? 0)
-              : 0;
-
-            const isEditing = editingRecordId !== null;
+                        const isEditing = editingRecordId !== null;
             const basicAmount = isEditing ? Number(basicSalary) || 0 : earned * 0.61;
             const hraAmount = isEditing ? Number(hra) || 0 : earned * 0.30;
             const conveyanceAmount = isEditing ? Number(conveyance) || 0 : earned * 0.036;
@@ -728,9 +735,7 @@ export default function Payroll() {
             const otherAllowanceAmount = isEditing ? Number(otherAllowance) || 0 : earned * 0.026;
 
             const incentiveAmount = Number(bonus) || 0;
-            const effectiveLeaveDeduction = isEditing
-              ? Number(leaveDeduction) || 0
-              : unpaidLeaveDeduction;
+            const effectiveLeaveDeduction = Number(leaveDeduction) || 0;
 
             const deductionAmount =
               (Number(pf) || 0) +
@@ -770,7 +775,9 @@ export default function Payroll() {
                   </label>
                   <small>
                     {autoFromAttendance
-                      ? `Hourly rate: ${money(monthAmount)} / 234h = ${money(monthAmount / 234)}. Formula: ${hoursMinutes(eligibleMinutes)} × ${money(monthAmount / 234)} = ${money(monthAmount * eligibleMinutes / (234 * 60))} before deductions.`
+                      ? autoComponents && autoComponents.expectedWorkMinutes > 0
+                        ? `Hourly rate: ${money(monthAmount)} / ${hoursMinutes(autoComponents.expectedWorkMinutes)} expected = ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} per hour. Formula: ${hoursMinutes(eligibleMinutes)} × ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} = ${money(monthAmount * eligibleMinutes / autoComponents.expectedWorkMinutes)} before deductions.`
+                        : "Waiting for this month's scheduled working hours to calculate the attendance-based amount."
                       : `Attendance-independent earnings: full monthly CTC of ${money(monthAmount)} before deductions.`}
                   </small>
                 </section>
@@ -824,19 +831,10 @@ export default function Payroll() {
                   <label>Professional tax<input min="0" type="number" step="0.01" value={professionalTax} onChange={(event) => setProfessionalTax(event.target.value)} placeholder="0" /></label>
                   <label>TDS<input min="0" type="number" step="0.01" value={tds} onChange={(event) => setTds(event.target.value)} placeholder="0" /></label>
                   <label>Other deduction<input min="0" type="number" step="0.01" value={otherDeductions} onChange={(event) => setOtherDeductions(event.target.value)} placeholder="0" /></label>
-                  {isEditing ? (
-                    <label>
-                      Leave deduction
-                      <input min="0" type="number" step="0.01"
-                        value={leaveDeduction}
-                        onChange={(event) => setLeaveDeduction(event.target.value)} />
-                    </label>
-                  ) : !autoFromAttendance && (
-                    <label>
-                      Approved unpaid leave
-                      <input readOnly value={money(unpaidLeaveDeduction)} />
-                    </label>
-                  )}
+                  <label>
+                    Leave deduction
+                    <input min="0" type="number" step="0.01" value={leaveDeduction} onChange={(event) => setLeaveDeduction(event.target.value)} placeholder="0" />
+                  </label>
                   <label>Total deductions<input readOnly value={money(deductionAmount)} /></label>
                   <label>
                     Net salary after deductions

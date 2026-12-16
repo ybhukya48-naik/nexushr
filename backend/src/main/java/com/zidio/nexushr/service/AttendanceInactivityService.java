@@ -91,6 +91,37 @@ public class AttendanceInactivityService {
                 }
 
                 LocalDateTime deadline = AttendanceRules.automaticLogoutAt(record.getCheckInTime());
+
+                LocalDate recordDate = record.getAttendanceDate() != null
+                        ? record.getAttendanceDate()
+                        : record.getCheckInTime().toLocalDate();
+
+                LocalDateTime sessionStart = record.getSessionStartedAt() != null
+                        ? record.getSessionStartedAt()
+                        : record.getCheckInTime();
+
+                int inactiveMinutes = AttendanceRules.countableInactiveMinutes(
+                        AttendanceRules.inactivityMeasuredFrom(record.getLastActivityAt(), sessionStart),
+                        now);
+
+                if (recordDate.equals(now.toLocalDate())
+                        && inactiveMinutes > AttendanceRules.INACTIVE_LIMIT_MINUTES
+                        && !AttendanceRules.duringInactivityGrace(now.toLocalTime())) {
+                    attendancePolicyService.checkoutBecauseDesktopIdle(record);
+                    attendanceRepository.save(record);
+
+                    if (employee.getId() != null) {
+                        String marker = recordDate + " idle checkout";
+                        notify(employee, "Checked out",
+                                marker + ". The desktop was idle for more than 30 minutes, so you were checked out. Check in again to continue.",
+                                false);
+                        notifyReportingManager(employee, marker,
+                                "was checked out because the desktop was idle for more than 30 minutes",
+                                false);
+                    }
+                    continue;
+                }
+
                 boolean heartbeatExpired = attendancePolicyService.closeIfHeartbeatExpired(record, now);
 
                 if (!heartbeatExpired) {
@@ -110,7 +141,6 @@ public class AttendanceInactivityService {
                         ? record.getAttendanceDate()
                         : record.getCheckInTime().toLocalDate();
                 String marker = date + " automatic logout";
-
                 if (heartbeatExpired) {
                     notify(
                             employee,
@@ -136,6 +166,49 @@ public class AttendanceInactivityService {
                 }
             } catch (RuntimeException ex) {
                 log.warn("Could not close a forgotten check-in for record {}", recordId, ex);
+            }
+        }
+    }
+
+    @Scheduled(cron = "0 */5 9-22 * * MON-SAT", zone = "Asia/Kolkata")
+    @Transactional
+    public void alertChromeInactive() {
+        LocalDateTime now = LocalDateTime.now(AttendanceService.COMPANY_ZONE);
+        if (AttendanceRules.duringInactivityGrace(now.toLocalTime())) {
+            return;
+        }
+        LocalDate today = now.toLocalDate();
+        for (AttendanceRecord record : attendanceRepository.findByAttendanceDate(today)) {
+            if (record.getCheckInTime() == null || record.getCheckOutTime() != null) {
+                continue;
+            }
+            if (record.getEmployee() != null && record.getEmployee().isSiteVisitor()) {
+                continue;
+            }
+            LocalDateTime sessionStart = record.getSessionStartedAt() != null
+                    ? record.getSessionStartedAt()
+                    : record.getCheckInTime();
+            int gap = AttendanceRules.countableInactiveMinutes(
+                    AttendanceRules.inactivityMeasuredFrom(record.getLastActivityAt(), sessionStart),
+                    now);
+            if (gap > AttendanceRules.INACTIVE_LIMIT_MINUTES) {
+                attendancePolicyService.checkoutBecauseDesktopIdle(record);
+                attendanceRepository.save(record);
+                Employee employee = record.getEmployee();
+                if (employee == null || employee.getId() == null) {
+                    continue;
+                }
+                String marker = today + " idle checkout";
+                notify(
+                        employee,
+                        "Checked out",
+                        marker + ". The desktop was idle for more than 30 minutes, so you were checked out. Check in again to continue.",
+                        false);
+                notifyReportingManager(
+                        employee,
+                        marker,
+                        "was checked out because the desktop was idle for more than 30 minutes",
+                        false);
             }
         }
     }
@@ -173,7 +246,14 @@ public class AttendanceInactivityService {
         return companyHolidayRepository.findByHolidayDateBetween(today, today).stream()
                 .anyMatch(holiday -> {
                     String code = holiday.getCompanyCode();
-                    return code == null || code.isBlank() || code.equalsIgnoreCase(companyCode);
+                    if (code == null || code.isBlank() || code.equalsIgnoreCase(companyCode)) {
+                        return true;
+                    }
+
+                    return "CYOND".equalsIgnoreCase(code)
+                            && HoursPayPolicy.gorle(companyCode)
+                            && holiday.getHolidayDate() != null
+                            && holiday.getHolidayDate().getYear() == 2027;
                 });
     }
 
@@ -220,8 +300,8 @@ public class AttendanceInactivityService {
         notify(
                 employee,
                 "Automatic logout",
-                marker + ". Check-out was saved 9 hours after check-in. The attendance record is kept.");
-        notifyReportingManager(employee, marker, "was checked out automatically 9 hours after check-in", true);
+                marker + ". Check-out was saved 30 minutes after the scheduled end of the working period. The attendance record is kept.");
+        notifyReportingManager(employee, marker, "was checked out automatically 30 minutes after the scheduled end of the working period", true);
     }
 
     private void notifyReportingManager(Employee employee, String marker, String reason) {

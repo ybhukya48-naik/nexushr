@@ -31,6 +31,10 @@ export interface AttendanceRecord {
   deductedMinutes?: number;
   penaltyNote?: string | null;
   selfieCaptured?: boolean;
+  sessionIdleMinutes?: number;
+  siteTitle?: string | null;
+  siteLocation?: string | null;
+  siteApprovalStatus?: string | null;
 }
 
 export interface AttendanceMetrics {
@@ -56,7 +60,8 @@ function logoutDeadlineMs(record?: { attendanceDate?: string; checkInTime?: stri
   if (Number.isNaN(start.getTime())) {
     return null;
   }
-  return start.getTime() + 9 * 60 * 60 * 1000;
+  // 9-hour working period + 30-minute grace window before automatic check-out.
+  return start.getTime() + (9 * 60 + 30) * 60 * 1000;
 }
 
 function istDateKey(now: Date) {
@@ -98,7 +103,7 @@ export function isWindowsComputer() {
   return /Windows NT|Macintosh|Mac OS X/i.test(ua);
 }
 
-/** A finished day has a check-out, or it is a previous day past 9 hours from check-in. */
+/** A finished day has a check-out, or it is a previous day past the automatic logout deadline (9h30m from check-in). */
 export function dayIsComplete(
   record?: { checkInTime?: string; checkOutTime?: string; attendanceDate?: string; manualLunch?: boolean } | null,
   now = new Date(),
@@ -109,7 +114,7 @@ export function dayIsComplete(
   return Boolean(record.checkOutTime) || isCheckoutMissing(record, now);
 }
 
-/** A missed check-out is a previous day still open 9 hours after check-in. Signing out of the site is not a check-out. */
+/** A missed check-out is a previous day still open past the automatic logout deadline (9h30m after check-in). Signing out of the site is not a check-out. */
 export function isCheckoutMissing(
   record?: { checkInTime?: string; checkOutTime?: string; attendanceDate?: string; manualLunch?: boolean } | null,
   now = new Date(),
@@ -117,7 +122,7 @@ export function isCheckoutMissing(
   return forgotCheckout(record, now);
 }
 
-/** Checkout to show. A forgotten previous day closes 9 hours after check-in. */
+/** Checkout to show. A forgotten previous day closes at the automatic logout deadline (9h30m after check-in). */
 export function shownCheckOut(
   record?: { checkInTime?: string; checkOutTime?: string; attendanceDate?: string; manualLunch?: boolean } | null,
   now = new Date(),
@@ -134,7 +139,7 @@ export function shownCheckOut(
 
 export const DAY_PRESENCE_MINUTES = 9 * 60;
 
-type PresenceRecord = (Pick<AttendanceRecord, "checkInTime" | "checkOutTime" | "breakMinutes" | "workMinutes" | "sessionStartedAt"> & {
+type PresenceRecord = (Pick<AttendanceRecord, "checkInTime" | "checkOutTime" | "breakMinutes" | "workMinutes" | "sessionStartedAt" | "attendanceStatus"> & {
   attendanceDate?: string;
   manualLunch?: boolean;
   lunchStartedAt?: string | null;
@@ -172,11 +177,22 @@ export function presenceMinutes(
   return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 60000) - breakMinutes);
 }
 
+function paidLunchSeconds(record?: PresenceRecord, now = new Date()) {
+  let seconds = Math.max(0, record?.breakMinutes ?? 0) * 60;
+  if (record?.attendanceStatus === "LUNCH" && record.checkOutTime) {
+    const lunchStart = new Date(record.checkOutTime).getTime();
+    if (!Number.isNaN(lunchStart)) {
+      seconds += Math.max(0, Math.floor((now.getTime() - lunchStart) / 1000));
+    }
+  }
+  return Math.min(60 * 60, seconds);
+}
+
 export function dayCountedMinutes(
   record?: Parameters<typeof presenceMinutes>[0],
   now = new Date(),
 ) {
-  return Math.min(record?.manualLunch ? 8 * 60 : DAY_PRESENCE_MINUTES, presenceMinutes(record, now));
+  return Math.floor(dayCountedSeconds(record, now) / 60);
 }
 
 /** Time after check-in plus 9 hours. Lunch inside those 9 hours does not hide it. */
@@ -229,39 +245,35 @@ export function dayCountedSeconds(
   record?: Parameters<typeof presenceMinutes>[0],
   now = new Date(),
 ) {
-  return Math.min(record?.manualLunch ? 8 * 3600 : DAY_PRESENCE_SECONDS, presenceSeconds(record, now));
+  if (record?.manualLunch) {
+    return Math.min(8 * 3600, presenceSeconds(record, now));
+  }
+  return Math.min(
+    DAY_PRESENCE_SECONDS,
+    presenceSeconds(record, now) + paidLunchSeconds(record, now),
+  );
+}
+
+/** Lunch runs only after the employee clicks Start lunch. */
+export function isLunchBreak(
+  record?: PresenceRecord,
+  _now = new Date(),
+) {
+  void _now;
+  return record?.attendanceStatus === "LUNCH" &&
+    Boolean(record.checkInTime && record.checkOutTime);
 }
 
 export function dayExtraSeconds(
   record?: PresenceRecord,
   now = new Date(),
 ) {
-  if (record?.manualLunch) {
+  if (!record?.checkInTime) return 0;
+  if (record.manualLunch) {
     return Math.max(0, presenceSeconds(record, now) - 8 * 3600);
   }
-  if (!record?.checkInTime) {
-    return 0;
-  }
-  const start = new Date(record.checkInTime).getTime();
-  if (Number.isNaN(start)) {
-    return 0;
-  }
-  const deadline = start + DAY_PRESENCE_SECONDS * 1000;
-  const pastLogout = forgotCheckout(record, now);
-  const end = record.checkOutTime
-    ? new Date(record.checkOutTime).getTime()
-    : pastLogout
-      ? deadline
-      : now.getTime();
-  if (!end || end <= deadline) {
-    return 0;
-  }
-  let breakAfter = 0;
-  const sessionStart = record.sessionStartedAt ? new Date(record.sessionStartedAt).getTime() : Number.NaN;
-  if (!Number.isNaN(sessionStart) && sessionStart > deadline) {
-    breakAfter = Math.min(Math.max(0, (record.breakMinutes ?? 0) * 1000), sessionStart - deadline);
-  }
-  return Math.max(0, Math.floor((end - deadline - breakAfter) / 1000));
+  const paidSeconds = presenceSeconds(record, now) + paidLunchSeconds(record, now);
+  return Math.max(0, paidSeconds - DAY_PRESENCE_SECONDS);
 }
 
 export function formatHoursSeconds(totalSeconds?: number) {
@@ -315,12 +327,16 @@ export function clockedWorkMinutes(
     0,
     Math.floor((end.getTime() - start.getTime()) / 60000) - breakMinutes,
   );
-  if (!record.checkOutTime && !pastLogout) {
-    return checkedIn;
+  let paidLunch = Math.min(60, breakMinutes);
+  if (record.attendanceStatus === "LUNCH" && record.checkOutTime) {
+    const lunchStart = new Date(record.checkOutTime).getTime();
+    if (!Number.isNaN(lunchStart)) {
+      paidLunch = Math.min(60, paidLunch + Math.max(
+        0, Math.floor((now.getTime() - lunchStart) / 60000)
+      ));
+    }
   }
-  const lunchStillDue = Math.max(0, 60 - breakMinutes);
-  const afterEightHours = Math.max(0, checkedIn + breakMinutes - 8 * 60);
-  return Math.max(0, checkedIn - Math.min(lunchStillDue, afterEightHours));
+  return Math.min(540, checkedIn + paidLunch);
 }
 
 const DASHBOARD_SNAPSHOT = "nexushr_dashboard_snapshot";
@@ -483,11 +499,16 @@ export async function officeCheckIn(employeeId?: number) {
   return checkIn(employeeId, place);
 }
 
-export async function checkOut(employeeId?: number) {
-  const endpoint =
-    employeeId != null
-      ? `/attendance/check-out?employeeId=${encodeURIComponent(String(employeeId))}`
-      : "/attendance/check-out";
+export async function checkOut(employeeId?: number, lunch = false) {
+  const params = new URLSearchParams();
+  if (employeeId != null) {
+    params.set("employeeId", String(employeeId));
+  }
+  if (lunch) {
+    params.set("lunch", "true");
+  }
+  const query = params.toString();
+  const endpoint = query ? `/attendance/check-out?${query}` : "/attendance/check-out";
 
   return attendanceRequest<AttendanceRecord>(endpoint, {
     method: "POST",
@@ -871,7 +892,10 @@ export default function Attendance() {
     actionEmployeeRecord?.checkInTime && !actionEmployeeRecord?.checkOutTime,
   );
   const canResume = Boolean(actionEmployeeRecord?.checkOutTime);
-  const onLunch = Boolean(actionEmployeeRecord?.lunchStartedAt);
+  const onLunch = Boolean(actionEmployeeRecord?.lunchStartedAt) ||
+    isLunchBreak(actionEmployeeRecord, currentTime);
+  const dayFull =
+    dayCountedSeconds(actionEmployeeRecord, currentTime) >= DAY_PRESENCE_MINUTES * 60;
 
 
 
@@ -1264,12 +1288,8 @@ export default function Attendance() {
     const breakSeconds = Math.max(0, record.breakMinutes ?? 0) * 60;
     const lunchSeconds = 60 * 60;
     const open = Boolean(record.checkInTime) && !record.checkOutTime;
-    const payable = (checkedInSeconds: number) => {
-      const lunchStillDue = Math.max(0, lunchSeconds - breakSeconds);
-      const afterEightHours = Math.max(0, checkedInSeconds + breakSeconds - 8 * 60 * 60);
-      const automaticLunch = Math.min(lunchStillDue, afterEightHours);
-      return Math.max(0, checkedInSeconds - automaticLunch);
-    };
+    const payable = (activeSeconds: number) =>
+      activeSeconds + Math.min(lunchSeconds, breakSeconds);
 
     if (open) {
       const start = new Date(record.checkInTime);
@@ -1304,8 +1324,8 @@ export default function Attendance() {
           <h2>{isManagementRole ? "Attendance" : "My Attendance"}</h2>
           <p>
             {canPunch
-              ? "Check in when you arrive and check out when you leave. Start lunch to pause hours. End lunch to continue them. Lunch is not a warning."
-              : "Company attendance. Check in and check out stay on each person's own Home."}
+              ? "Check in when you arrive. Check out does not start lunch. Click Start lunch yourself, then End lunch when you are back. After 9 hours, extra hours show. Desktop idle over 30 minutes checks you out."
+              : "Company attendance. Check in, check out, and Start lunch stay on each person's own Home."}
           </p>
         </div>
 
@@ -1423,13 +1443,17 @@ export default function Attendance() {
               !isToday ||
               !actionEmployee ||
               !sessionOpen ||
-              onLunch
+              onLunch ||
+              dayFull ||
+              siteVisitor
             }
             title={
               !officePunchAllowed
                 ? "Lunch works on a Windows or Mac computer. A phone cannot punch."
                 : !actionEmployee
                 ? "Select an employee, then check out for lunch."
+                : dayFull
+                  ? "Working hours are complete. Check out to keep extra hours. Lunch does not start."
                 : !sessionOpen
                   ? "Check in first."
                   : "Start lunch to pause working hours."
@@ -1452,7 +1476,8 @@ export default function Attendance() {
               !attendanceLoaded ||
               !isToday ||
               !actionEmployee ||
-              !onLunch
+              !onLunch ||
+              siteVisitor
             }
             title={
               !actionEmployee
@@ -1554,7 +1579,21 @@ export default function Attendance() {
               :
               {String((actionEmployeeRecord ? clockedWorkMinutes(actionEmployeeRecord, currentTime) : 0) % 60).padStart(2, "0")}
             </strong>
-            <em>{(actionEmployeeRecord ? dayExtraMinutes(actionEmployeeRecord, currentTime) : 0) > 0 ? `Extra ${formatAsHours(dayExtraMinutes(actionEmployeeRecord, currentTime))} is shown separately.` : canResume ? "Your work session has ended." : sessionOpen ? "8 working hours and 1 flexible lunch hour." : "Check in to start the day."}</em>
+            <em>{actionEmployeeRecord?.attendanceStatus === "IDLE"
+              ? "Checked out because the desktop was idle. Check in again to continue."
+              : onLunch
+                ? "Lunch timer is running. End lunch when you are back."
+                : (actionEmployeeRecord ? dayExtraMinutes(actionEmployeeRecord, currentTime) : 0) > 0
+                  ? `Extra ${formatAsHours(dayExtraMinutes(actionEmployeeRecord, currentTime))} is not counted in the 9 hour day.`
+                  : sessionOpen
+                    ? (dayFull
+                      ? "9 hours are complete. Extra hours show until you check out."
+                      : "A day is 9 hours. Click Start lunch to pause working hours.")
+                    : actionEmployeeRecord?.checkOutTime
+                      ? (dayFull
+                        ? "Checked out. Working hours are complete."
+                        : "Checked out. Start lunch only when you need a lunch break.")
+                      : "Check in to start the day."}</em>
           </div>
         </div>
       )}
@@ -1803,12 +1842,14 @@ export default function Attendance() {
                   <td>{formatDate(date)}</td>
                   <td>{row ? formatTime(row.checkInTime) : "—"}</td>
                   <td>{checkOut ? formatTime(checkOut) : row?.checkInTime ? "Still in" : "—"}</td>
-                  <td>{row?.checkInTime ? `${formatAsHours(dayCountedMinutes(row, currentTime))} · ${dayIsComplete(row, currentTime) ? "Complete" : "Still in"}` : "No check-in"}</td>
+                  <td>{row?.checkInTime ? `${formatAsHours(dayCountedMinutes(row, currentTime))} · ${isLunchBreak(row, currentTime) ? "On lunch" : row?.attendanceStatus === "IDLE" ? "Idle checkout" : dayIsComplete(row, currentTime) ? "Complete" : "Still in"}` : "No check-in"}</td>
                   <td>{row?.checkInTime ? formatAsHours(dayExtraMinutes(row, currentTime)) : "—"}</td>
                   <td>
                     {[
+                      row?.attendanceStatus === "LUNCH" ? "On lunch" : "",
+                      row?.attendanceStatus === "IDLE" ? "Idle checkout" : "",
                       row?.lateWarning ? "Late" : "",
-                      row?.yellowFlag ? "Inactive" : "",
+                      row?.yellowFlag && row?.attendanceStatus !== "IDLE" ? "Inactive" : "",
                       row?.blueFlag ? "No check-out" : "",
                     ].filter(Boolean).join(", ") || "-"}
                   </td>

@@ -74,6 +74,19 @@ export default function Leave() {
     [leaves, selectedCompany, isEmployee],
   );
 
+  const visibleHolidays = useMemo(
+    () =>
+      holidays.filter((holiday) => {
+        const code = holiday.companyCode?.trim();
+        return (
+          selectedCompany === "All Companies" ||
+          !code ||
+          isCompanyMatch(code, selectedCompany)
+        );
+      }),
+    [holidays, selectedCompany],
+  );
+
   async function load() {
     setError("");
 
@@ -336,11 +349,11 @@ export default function Leave() {
             <h3>Holidays</h3>
             <p>Company holidays. These days are not counted as leave.</p>
           </div>
-          {holidays.length === 0 ? (
-            <p>No holidays are saved yet.</p>
+          {visibleHolidays.length === 0 ? (
+            <p>No holidays are saved for this company yet.</p>
           ) : (
             <ul>
-              {holidays
+              {visibleHolidays
                 .slice()
                 .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate))
                 .map((holiday) => (

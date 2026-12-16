@@ -35,7 +35,7 @@ class AttendanceRulesTest {
 
         assertEquals(AttendanceRules.WORK_MINUTES, day.closedWorkMinutes());
         assertEquals(45, day.breakMinutes());
-        assertEquals(465, AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
+        assertEquals(525, AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
     }
 
     @Test
@@ -49,7 +49,7 @@ class AttendanceRulesTest {
     void nineHourStayIsEightHoursOfWork() {
         LocalDateTime in = LocalDateTime.of(2026, 10, 22, 9, 30);
         LocalDateTime out = in.plusHours(9);
-        assertEquals(AttendanceRules.WORK_MINUTES, AttendanceRules.workedMinutes(in, out));
+        assertEquals(AttendanceRules.PRESENCE_MINUTES, AttendanceRules.workedMinutes(in, out));
     }
 
     @Test
@@ -62,7 +62,7 @@ class AttendanceRulesTest {
         day.checkOut(in.plusHours(9));
 
         assertEquals(60, day.breakMinutes());
-        assertEquals(AttendanceRules.WORK_MINUTES,
+        assertEquals(AttendanceRules.PRESENCE_MINUTES,
                 AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
     }
 

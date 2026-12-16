@@ -63,13 +63,14 @@ public class AttendanceController {
     @PreAuthorize("isAuthenticated()")
     public AttendanceRecord checkOut(
             @RequestParam(required = false) Long employeeId,
+            @RequestParam(defaultValue = "false") boolean lunch,
             Authentication authentication,
             HttpServletRequest request) {
 
         requireWindowsComputer(request);
         Long actorId = attendanceService.findEmployeeIdByUsername(authentication.getName());
         Long targetEmployeeId = punchTarget(employeeId, actorId, authentication);
-        return attendanceService.checkOut(targetEmployeeId, actorId);
+        return attendanceService.checkOut(targetEmployeeId, actorId, false, lunch);
     }
 
     @PostMapping("/lunch/start")
@@ -113,12 +114,20 @@ public class AttendanceController {
     @PostMapping(value = "/site-check-in", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AttendanceRecord siteCheckIn(
             @RequestParam("selfie") MultipartFile selfie,
+            @RequestParam(value = "siteTitle", required = false) String siteTitle,
+            @RequestParam(value = "siteLocation", required = false) String siteLocation,
+            @RequestParam(value = "siteLatitude", required = false) Double siteLatitude,
+            @RequestParam(value = "siteLongitude", required = false) Double siteLongitude,
             Authentication authentication) throws IOException {
         Long employeeId = attendanceService.findEmployeeIdByUsername(authentication.getName());
         return attendanceService.siteCheckIn(
                 employeeId,
                 selfie.getContentType(),
-                selfie.getBytes());
+                selfie.getBytes(),
+                siteTitle,
+                siteLocation,
+                siteLatitude,
+                siteLongitude);
     }
 
     @PostMapping(value = "/site-check-out", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
