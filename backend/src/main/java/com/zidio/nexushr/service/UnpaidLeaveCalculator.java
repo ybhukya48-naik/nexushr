@@ -56,7 +56,7 @@ public final class UnpaidLeaveCalculator {
                         .thenComparing(LeaveRequest::getEndDate))
                 .toList();
 
-        int casualAllowance = HoursPayPolicy.PAID_WORK_MINUTES * (gorle ? 2 : 1);
+        int casualAllowance = HoursPayPolicy.PAID_WORK_MINUTES;
         Map<LocalDate, Integer> unpaidByDate = new HashMap<>();
 
         for (LeaveRequest leave : approved) {

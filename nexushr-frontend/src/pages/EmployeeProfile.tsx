@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import "./EmployeeProfile.css";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -19,7 +19,7 @@ import {
   monthDateKeys,
   shownCheckOut,
   type AttendanceRecord,
-} from "./Attendance";
+} from "../attendance";
 
 function statusLabel(status?: EmployeeLifecycleStatus) {
   switch (status) {
@@ -328,6 +328,7 @@ export default function EmployeeProfile() {
   }
 
   if (loading) {
+
     return (
       <section className="employees-page">
         <div className="employee-empty-state">
@@ -355,6 +356,31 @@ export default function EmployeeProfile() {
       </section>
     );
   }
+
+  const workingHistory = (() => {
+    const months = new Map<string, { days: number; minutes: number }>();
+    let totalDays = 0;
+    let totalMinutes = 0;
+
+    month.forEach((record) => {
+      if (!record.checkInTime || !record.attendanceDate) return;
+      const minutes = clockedWorkMinutes(record);
+      if (minutes <= 0) return;
+      const monthKey = record.attendanceDate.slice(0, 7);
+      const summary = months.get(monthKey) ?? { days: 0, minutes: 0 };
+      summary.days += 1;
+      summary.minutes += minutes;
+      months.set(monthKey, summary);
+      totalDays += 1;
+      totalMinutes += minutes;
+    });
+
+    return {
+      totalDays,
+      totalMinutes,
+      months: Array.from(months.entries()).sort(([a], [b]) => b.localeCompare(a)),
+    };
+  })();
 
   return (
     <section className="employees-page">
@@ -740,7 +766,7 @@ export default function EmployeeProfile() {
                 readOnly
               />
               {employee.annualCtc == null && employee.baseSalary > 0 && (
-                <small>Legacy monthly salary: ₹{employee.baseSalary.toLocaleString("en-IN")}</small>
+                <small>Legacy monthly salary: â‚¹{employee.baseSalary.toLocaleString("en-IN")}</small>
               )}
             </label>
             )}
@@ -761,8 +787,55 @@ export default function EmployeeProfile() {
         <div className="employees-header">
           <div>
             <p className="page-eyebrow">ATTENDANCE</p>
-            <h2>{employee.fullName} · last 30 days</h2>
+            <h2>{employee.fullName} Â· last 30 days</h2>
             <p>Only this employee's check-in, check-out, and working hours.</p>
+          </div>
+        </div>
+        <div className="working-history-summary-grid">
+          <div className="working-history-card">
+            <span>Total Working Days</span>
+            <strong>{monthLoading ? "..." : workingHistory.totalDays}</strong>
+          </div>
+          <div className="working-history-card">
+            <span>Total Working Hours</span>
+            <strong>
+              {monthLoading
+                ? "..."
+                : `${Math.floor(workingHistory.totalMinutes / 60)}h ${workingHistory.totalMinutes % 60}m`}
+            </strong>
+          </div>
+        </div>
+
+        <div className="working-history-months">
+          <h3>Month-wise Working History</h3>
+          <div className="employees-table-wrap">
+            <table className="employees-table">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Working Days</th>
+                  <th>Total Working Hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthLoading ? (
+                  <tr><td colSpan={3}>Loading history...</td></tr>
+                ) : workingHistory.months.length === 0 ? (
+                  <tr><td colSpan={3}>No working history available.</td></tr>
+                ) : workingHistory.months.map(([monthKey, summary]) => (
+                  <tr key={monthKey}>
+                    <td>
+                      {new Date(`${monthKey}-01T00:00:00`).toLocaleDateString("en-IN", {
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td>{summary.days}</td>
+                    <td>{Math.floor(summary.minutes / 60)}h {summary.minutes % 60}m</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
         <div className="employees-table-wrap">
@@ -788,8 +861,8 @@ export default function EmployeeProfile() {
                 return (
                   <tr key={date}>
                     <td>{Number.isNaN(shown.getTime()) ? date : shown.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</td>
-                    <td>{row?.checkInTime ? row.checkInTime.slice(11, 19) : "—"}</td>
-                    <td>{checkOut ? checkOut.slice(11, 19) : row?.checkInTime ? "Still in" : "—"}</td>
+                    <td>{row?.checkInTime ? row.checkInTime.slice(11, 19) : "â€”"}</td>
+                    <td>{checkOut ? checkOut.slice(11, 19) : row?.checkInTime ? "Still in" : "â€”"}</td>
                     <td>{row?.checkInTime ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : "No check-in"}</td>
                   </tr>
                 );
@@ -805,7 +878,7 @@ export default function EmployeeProfile() {
           <h2>{profileTab === "leave" ? "Leave" : profileTab === "pay" ? "Pay" : profileTab === "documents" ? "Documents" : "Performance"}</h2>
           <p>
             {profileTab === "leave" && "Leave requests for this person are on the Leave page."}
-            {profileTab === "pay" && (canSeePay ? `Annual CTC ${employee.annualCtc == null ? "not set" : `₹${employee.annualCtc.toLocaleString("en-IN")}`}. Payslips are on the Payroll page.` : "Your payslip is on My Pay. Salary details stay with HR.")}
+            {profileTab === "pay" && (canSeePay ? `Annual CTC ${employee.annualCtc == null ? "not set" : `â‚¹${employee.annualCtc.toLocaleString("en-IN")}`}. Payslips are on the Payroll page.` : "Your payslip is on My Pay. Salary details stay with HR.")}
             {profileTab === "documents" && "No documents are saved on this record yet."}
             {profileTab === "performance" && "Reviews and hours are on the Performance page."}
           </p>

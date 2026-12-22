@@ -87,6 +87,7 @@ class PayrollServiceTest {
         attendance.setCheckInTime(today.atTime(8, 0));
         attendance.setCheckOutTime(today.atTime(18, 0));
         attendance.setManualLunch(true);
+        attendance.setLunchTaken(true);
         attendance.setWorkMinutes(540);
         attendance.setOvertimeMinutes(60);
         attendance.setDeductedMinutes(30);
@@ -251,6 +252,8 @@ class PayrollServiceTest {
         attendance.setAttendanceDate(LocalDate.of(2026, 9, 1));
         attendance.setCheckInTime(LocalDateTime.of(2026, 9, 1, 9, 0));
         attendance.setCheckOutTime(LocalDateTime.of(2026, 9, 1, 18, 0));
+        attendance.setManualLunch(true);
+        attendance.setLunchTaken(true);
         attendance.setWorkMinutes(480);
         attendance.setOvertimeMinutes(0);
         when(employeeRepository.findById(4L)).thenReturn(Optional.of(employee));

@@ -45,14 +45,14 @@ class UnpaidLeaveCalculatorTest {
     }
 
     @Test
-    void thirdCasualLeaveDayIsUnpaidForGorle() {
+    void secondCasualLeaveDayIsUnpaidForGorle() {
         List<LeaveRequest> leaves = List.of(
                 leave(1, "CASUAL", LeaveStatus.APPROVED, false),
                 leave(2, "CASUAL", LeaveStatus.APPROVED, false),
                 leave(3, "CASUAL", LeaveStatus.APPROVED, false));
 
         assertThat(calculate(leaves, List.of(), true, Set.of()))
-                .isEqualTo(540);
+                .isEqualTo(1080);
     }
 
     @Test

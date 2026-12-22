@@ -57,7 +57,7 @@ class PaidCasualLeaveTest {
     }
 
     @Test
-    void gorleEmployeesReceiveTwoPaidCasualLeaveDays() {
+    void gorleEmployeesReceiveOnePaidCasualLeaveDay() {
         List<LeaveRequest> leaves = List.of(
                 leave(1, "CASUAL", LeaveStatus.APPROVED, false),
                 leave(2, "CASUAL", LeaveStatus.APPROVED, false),
@@ -66,6 +66,6 @@ class PaidCasualLeaveTest {
         PaidCasualLeave.Credit credit = PaidCasualLeave.calculate(
                 leaves, List.of(), start, end, true, Set.of(), now);
 
-        assertThat(credit.approvedMinutes()).isEqualTo(1080);
-        assertThat(credit.creditedMinutes()).isEqualTo(1080);
+        assertThat(credit.approvedMinutes()).isEqualTo(540);
+        assertThat(credit.creditedMinutes()).isEqualTo(540);
     }}

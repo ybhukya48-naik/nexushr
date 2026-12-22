@@ -648,3 +648,45 @@
     grid-template-columns: 1fr;
   }
 }
+
+.hr-monthly-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.hr-monthly-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.hr-monthly-table th,
+.hr-monthly-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #eaecf0;
+  white-space: nowrap;
+}
+
+.hr-monthly-table th {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hr-monthly-table td {
+  color: #344054;
+  font-size: 13px;
+}
+
+.hr-monthly-table tfoot th {
+  color: #1d1633;
+  border-top: 1px solid #d0d5dd;
+  border-bottom: 0;
+}
+
+.hr-monthly-summary > .hr-empty {
+  margin-top: 12px;
+  line-height: 1.5;
+}

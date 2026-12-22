@@ -36,7 +36,7 @@ public class ExcelPayrollService {
     public static final String UNSET_PASSWORD_HASH =
             "$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH";
     private static final BigDecimal ZERO = BigDecimal.ZERO;
-    private static final BigDecimal NINE = BigDecimal.valueOf(9);
+
 
     private final PayrollRepository payrollRepository;
     private final EmployeeRepository employeeRepository;
@@ -46,6 +46,9 @@ public class ExcelPayrollService {
 
     @Autowired(required = false)
     private CompanyHolidayCalendar companyHolidayCalendar;
+
+    @Autowired(required = false)
+    private CompanyWorkingHoursSettingsService workingHoursSettingsService;
 
     public ExcelPayrollService(
             PayrollRepository payrollRepository,
@@ -470,7 +473,9 @@ public class ExcelPayrollService {
         BigDecimal pt = automaticDeductions.pt();
 
         payroll.setWorkingDays(sheet.workingDays());
-        payroll.setRequiredHours(NINE);
+        int dailyMinutes = dailyRequiredMinutes(payroll.getEmployee() == null || payroll.getEmployee().getCompany() == null ? null : payroll.getEmployee().getCompany().getCode());
+        payroll.setRequiredHours(BigDecimal.valueOf(dailyMinutes)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
         payroll.setActualHours(ZERO);
         payroll.setCasualLeave(casualLeave);
         payroll.setOtherLeave(ZERO);
@@ -512,10 +517,11 @@ public class ExcelPayrollService {
         Set<LocalDate> holidays = periodStart == null || companyHolidayCalendar == null
                 ? Set.of()
                 : companyHolidayCalendar.dates(periodStart, periodEnd, companyCode);
-        int expectedMinutes = periodStart == null || periodStart.isAfter(periodEnd)
-                ? Math.max(0, sheet.workingDays()) * HoursPayPolicy.PAID_WORK_MINUTES
-                : HoursPayPolicy.expectedPaidMinutes(periodStart, periodEnd, gorle, holidays);
-        payroll.setWorkingDays(expectedMinutes / HoursPayPolicy.PAID_WORK_MINUTES);
+        int businessDays = periodStart == null || periodStart.isAfter(periodEnd)
+                ? Math.max(0, sheet.workingDays())
+                : HoursPayPolicy.expectedMinutes(periodStart, periodEnd, gorle, holidays) / HoursPayPolicy.DAY_MINUTES;
+        int expectedMinutes = businessDays * dailyMinutes;
+        payroll.setWorkingDays(businessDays);
         int recordedMinutes = attendanceWorkedMinutes(employee, periodStart, periodEnd);
         payroll.setActualHours(BigDecimal.valueOf(recordedMinutes)
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
@@ -542,6 +548,26 @@ public class ExcelPayrollService {
         payroll.setOvertimeMinutes(0);
     }
 
+
+    private int dailyRequiredMinutes(String companyCode) {
+        int fallback = 540;
+        if (workingHoursSettingsService == null || companyCode == null || companyCode.isBlank()) {
+            return fallback;
+        }
+
+        String normalizedCode = companyCode.trim().toUpperCase(Locale.ROOT);
+        if (normalizedCode.contains("GGEA")) {
+            normalizedCode = "GORLE";
+        }
+
+        try {
+            int configured = workingHoursSettingsService.getSettings(normalizedCode)
+                    .getDailyRequiredMinutes();
+            return configured > 0 ? configured : fallback;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return fallback;
+        }
+    }
     private BigDecimal parseDurationHours(String text) {
         if (text == null || text.isBlank()) {
             return ZERO;

@@ -71,6 +71,9 @@ public class AttendanceRecord {
     @Column(name = "lunch_started_at")
     private LocalDateTime lunchStartedAt;
 
+    @Column(name = "lunch_taken", nullable = false)
+    private boolean lunchTaken = false;
+
     @Column(name = "attendance_status", length = 20)
     private String attendanceStatus;
 
@@ -174,7 +177,8 @@ public class AttendanceRecord {
                         end = confirmed;
                     }
                 }
-                return closed + AttendanceRules.sessionMinutes(sessionStartedAt, end);
+                return Math.min(AttendanceRules.WORK_MINUTES,
+                        closed + AttendanceRules.sessionMinutes(sessionStartedAt, end));
             }
             LocalDateTime deadline = AttendanceRules.automaticLogoutAt(checkInTime);
             boolean earlierDay = deadline != null && attendanceDate != null && attendanceDate.isBefore(now.toLocalDate());
@@ -197,7 +201,7 @@ public class AttendanceRecord {
             if (!earlierDay || deadline == null || now.isBefore(deadline)) {
                 return presence;
             }
-            return AttendanceRules.payableWorkMinutes(presence, breaks);
+            return AttendanceRules.payableWorkMinutes(presence, breaks, lunchTaken);
         }
         return workMinutes;
     }
@@ -263,6 +267,14 @@ public class AttendanceRecord {
 
     public void setLunchStartedAt(LocalDateTime lunchStartedAt) {
         this.lunchStartedAt = lunchStartedAt;
+    }
+
+    public boolean isLunchTaken() {
+        return lunchTaken;
+    }
+
+    public void setLunchTaken(boolean lunchTaken) {
+        this.lunchTaken = lunchTaken;
     }
 
     public String getAttendanceStatus() {

@@ -1,4 +1,4 @@
-﻿import { isCompanyMatch } from "../utils/company";
+import { isCompanyMatch } from "../utils/company";
 import { asWorkspaceCompany, getWorkspaceCompany } from "../utils/workspace";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,7 +14,7 @@ import {
   readOfficeLocation,
   updateLeaveStatus,
   type LeaveRequest,
-} from "./Attendance";
+} from "../attendance";
 
 export default function Leave() {
   const [employees, setEmployees] = useState<EmployeeResponse[]>([]);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAdminOverview, type AdminEmployeeRow } from "../api";
-import { getAttendanceAudit, type AttendanceAuditEntry } from "./Attendance";
+import { getAttendanceAudit, type AttendanceAuditEntry } from "../attendance";
 import { asWorkspaceCompany, getWorkspaceCompany } from "../utils/workspace";
 
 function AdminCompanies() {

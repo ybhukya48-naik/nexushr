@@ -1,4 +1,4 @@
-import { isCompanyMatch } from "../utils/company";
+﻿import { isCompanyMatch } from "../utils/company";
 import { getWorkspaceCompany } from "../utils/workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -139,6 +139,37 @@ export default function Payroll() {
   );
 
   const visibleRecords = isManagementRole ? companyRecords : records;
+
+  const [summaryYear, setSummaryYear] = useState(String(new Date().getFullYear()));
+
+  const monthlyPayrollSummary = useMemo(() => {
+    const companies = [
+      { code: "CYOND", name: "CYOND" },
+      { code: "GORLE", name: "Gorle Group" },
+    ];
+
+    return companies.map((company) => ({
+      ...company,
+      months: Array.from({ length: 12 }, (_, index) => {
+        const monthKey = `${summaryYear}-${String(index + 1).padStart(2, "0")}`;
+        const monthRecords = records.filter((record) => {
+          const code = (record.employee.companyCode || "").trim().toUpperCase();
+          const normalizedCode = code === "GGEA" ? "GORLE" : code;
+          return record.payMonth === monthKey && normalizedCode === company.code;
+        });
+
+        return {
+          month: monthKey,
+          label: new Date(`${monthKey}-01T00:00:00`).toLocaleDateString("en-IN", {
+            month: "long",
+          }),
+          employeeCount: new Set(monthRecords.map((record) => record.employee.id)).size,
+          gross: monthRecords.reduce((sum, record) => sum + Number(record.grossSalary || 0), 0),
+          net: monthRecords.reduce((sum, record) => sum + Number(record.netSalary || 0), 0),
+        };
+      }),
+    }));
+  }, [records, summaryYear]);
 
   async function loadData() {
     setLoading(true);
@@ -530,6 +561,53 @@ export default function Payroll() {
         </div>
       )}
 
+      {isManagementRole && (
+        <section className="employees-panel payroll-annual-summary">
+          <div className="panel-header">
+            <div>
+              <p className="page-eyebrow">ANNUAL OVERVIEW</p>
+              <h2>View All · Monthly Payroll Summary</h2>
+              <p>Monthly employee count, gross salary and net salary by company.</p>
+            </div>
+            <label>
+              Year
+              <select value={summaryYear} onChange={(event) => setSummaryYear(event.target.value)}>
+                {Array.from({ length: 7 }, (_, index) => String(new Date().getFullYear() - 3 + index)).map((year) => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {monthlyPayrollSummary.map((company) => (
+            <div className="payroll-company-summary" key={company.code}>
+              <h3>{company.name}</h3>
+              <div className="employees-table-wrap">
+                <table className="employees-table">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th>Total Employees</th>
+                      <th>Gross Salary</th>
+                      <th>Net Salary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {company.months.map((item) => (
+                      <tr key={item.month}>
+                        <td>{item.label}</td>
+                        <td>{item.employeeCount}</td>
+                        <td>{money(item.gross)}</td>
+                        <td>{money(item.net)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="ux-balances">
         <article>
           <span>Employees</span>
@@ -759,7 +837,7 @@ export default function Payroll() {
               : autoComponents
                 ? (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes
                 : 0;
-            const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : "₹0.00");
+            const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : "â‚¹0.00");
             return (
               <div className="pay-columns">
                 <section>
@@ -776,7 +854,7 @@ export default function Payroll() {
                   <small>
                     {autoFromAttendance
                       ? autoComponents && autoComponents.expectedWorkMinutes > 0
-                        ? `Hourly rate: ${money(monthAmount)} / ${hoursMinutes(autoComponents.expectedWorkMinutes)} expected = ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} per hour. Formula: ${hoursMinutes(eligibleMinutes)} × ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} = ${money(monthAmount * eligibleMinutes / autoComponents.expectedWorkMinutes)} before deductions.`
+                        ? `Hourly rate: ${money(monthAmount)} / ${hoursMinutes(autoComponents.expectedWorkMinutes)} expected = ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} per hour. Formula: ${hoursMinutes(eligibleMinutes)} Ã— ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} = ${money(monthAmount * eligibleMinutes / autoComponents.expectedWorkMinutes)} before deductions.`
                         : "Waiting for this month's scheduled working hours to calculate the attendance-based amount."
                       : `Attendance-independent earnings: full monthly CTC of ${money(monthAmount)} before deductions.`}
                   </small>
@@ -970,14 +1048,14 @@ export default function Payroll() {
                     {isManagementRole && (
                       <td>
                         {record.workedMinutes == null
-                          ? "—"
-                          : `${hoursMinutes(record.workedMinutes)} / ${record.expectedWorkMinutes == null ? "—" : hoursMinutes(record.expectedWorkMinutes)}`}
+                          ? "â€”"
+                          : `${hoursMinutes(record.workedMinutes)} / ${record.expectedWorkMinutes == null ? "â€”" : hoursMinutes(record.expectedWorkMinutes)}`}
                       </td>
                     )}
-                    {isManagementRole && <td>{record.overtimeMinutes == null ? "—" : `${hoursMinutes(record.overtimeMinutes)} (unpaid)`}</td>}
+                    {isManagementRole && <td>{record.overtimeMinutes == null ? "â€”" : `${hoursMinutes(record.overtimeMinutes)} (unpaid)`}</td>}
 
                     <td>{money(record.grossSalary)}</td>
-                    {isManagementRole && <td>{record.ctc ? `${money(record.ctc)} / ${money(record.ctc / 12)}` : "—"}</td>}
+                    {isManagementRole && <td>{record.ctc ? `${money(record.ctc)} / ${money(record.ctc / 12)}` : "â€”"}</td>}
 
                     {isManagementRole && <td>{money(record.pf)}</td>}
                     {isManagementRole && <td>{money(record.esi || 0)}</td>}
@@ -1083,7 +1161,7 @@ export default function Payroll() {
                 {payslip.employeeName} - {payslip.payMonth}
               </h2>
               <p>
-                {payslip.companyName || payslip.companyCode} · {payslip.employeeCode} · Status: {payslip.status}
+                {payslip.companyName || payslip.companyCode} Â· {payslip.employeeCode} Â· Status: {payslip.status}
               </p>
             </div>
 

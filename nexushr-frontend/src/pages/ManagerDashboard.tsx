@@ -12,7 +12,7 @@ import {
   isWindowsComputer,
   shownCheckOut,
   type AttendanceRecord,
-} from "./Attendance";
+} from "../attendance";
 import "./Dashboard.css";
 
 function todayIso() {

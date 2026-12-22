@@ -117,6 +117,7 @@ class AttendanceServiceTest {
                 .hasMessageContaining("already started");
 
         attendanceService.lunch(100L, false);
+        assertThat(today.isLunchTaken()).isTrue();
         assertThat(today.getLunchStartedAt()).isNull();
         assertThat(today.getSessionStartedAt()).isNotNull();
         attendanceService.checkOut(100L);
@@ -126,6 +127,31 @@ class AttendanceServiceTest {
     }
 
     @Test
+
+    void liveManualAttendanceWorkMinutesAreCappedAtEightHours() {
+
+        LocalDateTime now = LocalDateTime.now(AttendanceService.COMPANY_ZONE);
+
+        AttendanceRecord record = new AttendanceRecord();
+
+        record.setCheckInTime(now.minusHours(9));
+
+        record.setSessionStartedAt(now.minusHours(9));
+
+        record.setLastActivityAt(now);
+
+        record.setClosedWorkMinutes(0);
+
+        record.setManualLunch(true);
+
+
+        assertThat(record.getWorkMinutes()).isEqualTo(480);
+
+    }
+
+
+    @Test
+
     void eightHoursWithoutLunchAreNotAutomaticallyReduced() {
         LocalDateTime now = LocalDateTime.now(AttendanceService.COMPANY_ZONE);
         AttendanceRecord today = new AttendanceRecord();
@@ -139,9 +165,10 @@ class AttendanceServiceTest {
         when(attendanceRepository.save(today)).thenReturn(today);
 
         attendanceService.checkOut(100L);
-        assertThat(today.getWorkMinutes()).isBetween(540, 541);
+        assertThat(today.getClosedWorkMinutes()).isBetween(540, 541);
+        assertThat(today.getWorkMinutes()).isEqualTo(480);
         assertThat(today.getOvertimeMinutes()).isZero();
-        assertThat(AttendanceRules.payrollMinutes(today, now)).isEqualTo(540);
+        assertThat(AttendanceRules.payrollMinutes(today, now)).isEqualTo(480);
         assertThat(today.getLunchStartedAt()).isNull();
     }
 

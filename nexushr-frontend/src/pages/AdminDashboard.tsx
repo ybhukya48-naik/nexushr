@@ -18,7 +18,7 @@ import {
   isLunchBreak,
   isWindowsComputer,
   type AttendanceRecord,
-} from "./Attendance";
+} from "../attendance";
 import { asWorkspaceCompany, getWorkspaceCompany } from "../utils/workspace";
 import "./Dashboard.css";
 

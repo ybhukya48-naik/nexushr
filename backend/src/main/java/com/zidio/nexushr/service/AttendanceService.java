@@ -269,7 +269,8 @@ public class AttendanceService {
         applyDay(record, day);
         record.setLateArrivalMinutes(calculateLateArrivalMinutes(record.getCheckInTime()));
         record.setOvertimeMinutes(calculateOvertimeMinutes(
-                AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes())));
+                AttendanceRules.payableWorkMinutes(
+                        day.closedWorkMinutes(), day.breakMinutes(), record.isLunchTaken())));
         if (selfieAttached) {
             record.setSelfieCaptured(true);
         }
@@ -317,9 +318,6 @@ public class AttendanceService {
                         ));
 
         LocalDateTime now = LocalDateTime.now(COMPANY_ZONE);
-        if (attendancePolicyService != null && attendancePolicyService.closeIfHeartbeatExpired(record, now)) {
-            return attendanceRepository.save(record);
-        }
         if (record.getLunchStartedAt() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "End lunch before checking out");
         }
@@ -344,7 +342,8 @@ public class AttendanceService {
         record.setOvertimeMinutes(calculateOvertimeMinutes(
                 AttendanceRules.payableWorkMinutes(
                         record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes(),
-                        record.getBreakMinutes() == null ? 0 : record.getBreakMinutes())));
+                        record.getBreakMinutes() == null ? 0 : record.getBreakMinutes(),
+                        record.isLunchTaken())));
 
         if (record.getLateArrivalMinutes() == null) {
             record.setLateArrivalMinutes(
@@ -388,6 +387,7 @@ public class AttendanceService {
             int elapsedLunch = AttendanceRules.sessionMinutes(record.getLunchStartedAt(), now);
             record.setBreakMinutes(Math.min(AttendanceRules.LUNCH_MINUTES,
                     (record.getBreakMinutes() == null ? 0 : record.getBreakMinutes()) + elapsedLunch));
+            record.setLunchTaken(true);
             record.setLunchStartedAt(null);
             record.setSessionStartedAt(now);
             record.setLastActivityAt(now);
@@ -532,7 +532,7 @@ public class AttendanceService {
         if (closed == 0) {
             return record.getWorkMinutes() == null ? 0 : record.getWorkMinutes();
         }
-        return AttendanceRules.payableWorkMinutes(closed, breakMinutes);
+        return AttendanceRules.payableWorkMinutes(closed, breakMinutes, record.isLunchTaken());
     }
 
     private void restoreClockedWork(AttendanceRecord record) {
@@ -545,7 +545,7 @@ public class AttendanceService {
             closed = Math.max(closed, AttendanceRules.sessionMinutes(
                     record.getCheckInTime(), record.getCheckOutTime()));
         }
-        int payable = AttendanceRules.payableWorkMinutes(closed, breakMinutes);
+        int payable = AttendanceRules.payableWorkMinutes(closed, breakMinutes, record.isLunchTaken());
         boolean automaticLogout = Boolean.TRUE.equals(record.getBlueFlag())
                 && "CLOSED".equalsIgnoreCase(record.getAttendanceStatus());
         if (automaticLogout) {
@@ -607,8 +607,9 @@ public class AttendanceService {
         record.setSessionStartedAt(day.sessionStartedAt());
         record.setClosedWorkMinutes(day.closedWorkMinutes());
         record.setBreakMinutes(day.breakMinutes());
-        record.setWorkMinutes(record.isManualLunch() ? day.closedWorkMinutes()
-                : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
+        record.setWorkMinutes(record.isManualLunch()
+                ? Math.min(AttendanceRules.WORK_MINUTES, day.closedWorkMinutes())
+                : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes(), record.isLunchTaken()));
         record.setAttendanceStatus(day.status());
     }
 

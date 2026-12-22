@@ -1,4 +1,4 @@
-package com.zidio.nexushr.service;
+﻿package com.zidio.nexushr.service;
 
 import com.zidio.nexushr.domain.AttendanceRecord;
 import com.zidio.nexushr.domain.Employee;
@@ -67,7 +67,7 @@ public class AttendanceInactivityService {
     @Scheduled(cron = "0 5 14 * * MON-SAT", zone = "Asia/Kolkata")
     @Transactional
     public void alertMissedLunchReturn() {
-        // Lunch is a flexible hour chosen by the employee, not a 1:00–2:00 deadline.
+        // Lunch is a flexible hour chosen by the employee, not a 1:00-2:00 deadline.
     }
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 20_000)
@@ -90,39 +90,54 @@ public class AttendanceInactivityService {
                     continue;
                 }
 
-                LocalDateTime deadline = AttendanceRules.automaticLogoutAt(record.getCheckInTime());
-
                 LocalDate recordDate = record.getAttendanceDate() != null
                         ? record.getAttendanceDate()
                         : record.getCheckInTime().toLocalDate();
 
-                LocalDateTime sessionStart = record.getSessionStartedAt() != null
-                        ? record.getSessionStartedAt()
-                        : record.getCheckInTime();
+                boolean today = recordDate.equals(now.toLocalDate());
 
-                int inactiveMinutes = AttendanceRules.countableInactiveMinutes(
-                        AttendanceRules.inactivityMeasuredFrom(record.getLastActivityAt(), sessionStart),
-                        now);
-
-                if (recordDate.equals(now.toLocalDate())
-                        && inactiveMinutes > AttendanceRules.INACTIVE_LIMIT_MINUTES
-                        && !AttendanceRules.duringInactivityGrace(now.toLocalTime())) {
-                    attendancePolicyService.checkoutBecauseDesktopIdle(record);
-                    attendanceRepository.save(record);
-
-                    if (employee.getId() != null) {
-                        String marker = recordDate + " idle checkout";
-                        notify(employee, "Checked out",
-                                marker + ". The desktop was idle for more than 30 minutes, so you were checked out. Check in again to continue.",
-                                false);
-                        notifyReportingManager(employee, marker,
-                                "was checked out because the desktop was idle for more than 30 minutes",
-                                false);
-                    }
+                if (today && record.getLunchStartedAt() != null) {
                     continue;
                 }
 
-                boolean heartbeatExpired = attendancePolicyService.closeIfHeartbeatExpired(record, now);
+                LocalDateTime sessionStart = record.getSessionStartedAt();
+
+                if (today) {
+                    if (sessionStart == null) {
+                        continue;
+                    }
+
+                    LocalDateTime lastConfirmed = AttendanceRules.inactivityMeasuredFrom(
+                            record.getLastActivityAt(), sessionStart);
+
+                    int inactiveMinutes = AttendanceRules.countableInactiveMinutes(
+                            lastConfirmed, now);
+
+                    if (inactiveMinutes > AttendanceRules.INACTIVE_LIMIT_MINUTES
+                            && !AttendanceRules.duringInactivityGrace(now.toLocalTime())) {
+                        attendancePolicyService.checkoutBecauseDesktopIdle(record);
+                        attendanceRepository.save(record);
+
+                        if (employee.getId() != null) {
+                            String marker = recordDate + " idle checkout";
+                            notify(employee, "Checked out",
+                                    marker + ". The desktop was idle for more than 30 minutes, so you were checked out. Check in again to continue.",
+                                    false);
+                            notifyReportingManager(employee, marker,
+                                    "was checked out because the desktop was idle for more than 30 minutes",
+                                    false);
+                        }
+                        continue;
+                    }
+
+                    continue;
+                }
+
+                // Previous-day forgotten check-in cleanup remains unchanged.
+                LocalDateTime deadline = AttendanceRules.automaticLogoutAt(record.getCheckInTime());
+
+                boolean heartbeatExpired =
+                        attendancePolicyService.closeIfHeartbeatExpired(record, now);
 
                 if (!heartbeatExpired) {
                     if (deadline == null || now.isBefore(deadline)) {
@@ -137,39 +152,29 @@ public class AttendanceInactivityService {
                     continue;
                 }
 
-                LocalDate date = record.getAttendanceDate() != null
-                        ? record.getAttendanceDate()
-                        : record.getCheckInTime().toLocalDate();
-                String marker = date + " automatic logout";
+                String marker = recordDate + " automatic logout";
+
                 if (heartbeatExpired) {
-                    notify(
-                            employee,
-                            "Automatic logout",
+                    notify(employee, "Automatic logout",
                             marker + ". Check-out was saved at the last heartbeat after 30 minutes without a heartbeat.",
                             false);
-                    notifyReportingManager(
-                            employee,
-                            marker,
+                    notifyReportingManager(employee, marker,
                             "was checked out after 30 minutes without a heartbeat",
                             false);
                 } else {
-                    notify(
-                            employee,
-                            "Automatic logout",
+                    notify(employee, "Automatic logout",
                             marker + ". Check-out was saved at the scheduled automatic logout deadline.",
                             false);
-                    notifyReportingManager(
-                            employee,
-                            marker,
+                    notifyReportingManager(employee, marker,
                             "was checked out at the scheduled automatic logout deadline",
                             false);
                 }
+
             } catch (RuntimeException ex) {
                 log.warn("Could not close a forgotten check-in for record {}", recordId, ex);
             }
         }
     }
-
     @Scheduled(cron = "0 */5 9-22 * * MON-SAT", zone = "Asia/Kolkata")
     @Transactional
     public void alertChromeInactive() {

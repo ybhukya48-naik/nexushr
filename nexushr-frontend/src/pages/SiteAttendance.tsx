@@ -10,7 +10,7 @@ import {
   websiteSessionActive,
   type EmployeeResponse,
 } from "../api";
-import { siteCheckIn, siteCheckOut } from "./Attendance";
+import { siteCheckIn, siteCheckOut } from "../attendance";
 import "./SiteAttendance.css";
 
 export default function SiteAttendance() {

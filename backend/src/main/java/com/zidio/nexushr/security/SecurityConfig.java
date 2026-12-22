@@ -536,6 +536,16 @@ public class SecurityConfig {
                     "MANAGER"
                 )
 
+                // =========================================================
+                // COMPANY WORKING HOURS SETTINGS
+                // =========================================================
+
+                .requestMatchers(HttpMethod.GET, "/api/v1/working-hours-settings/**")
+                .hasAnyRole("HR", "ADMIN", "SUPER_ADMIN")
+
+                .requestMatchers(HttpMethod.PUT, "/api/v1/working-hours-settings/**")
+                .hasAnyRole("HR", "SUPER_ADMIN")
+
                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/holidays")
                 .authenticated()
 

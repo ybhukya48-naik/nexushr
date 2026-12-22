@@ -1,4 +1,4 @@
-package com.zidio.nexushr.service;
+﻿package com.zidio.nexushr.service;
 
 import com.zidio.nexushr.domain.AttendanceRecord;
 import com.zidio.nexushr.domain.Employee;
@@ -112,8 +112,8 @@ class AttendanceInactivityServiceTest {
 
         LocalDate date = LocalDate.of(2026, 12, 2);
         LocalDateTime checkIn = date.atTime(10, 0);
-        LocalDateTime lastActivity = date.atTime(18, 55);
-        LocalDateTime schedulerTime = date.atTime(19, 1);
+        LocalDateTime schedulerTime = date.plusDays(1).atTime(19, 1);
+        LocalDateTime lastActivity = schedulerTime.minusMinutes(5);
 
         AttendanceRecord record = new AttendanceRecord();
         record.setId(3L);
@@ -128,8 +128,7 @@ class AttendanceInactivityServiceTest {
 
         when(attendanceRepository.findOpenRecordIds()).thenReturn(List.of(3L));
         when(attendanceRepository.lockById(3L)).thenReturn(Optional.of(record));
-        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(any(), any(), any()))
-                .thenReturn(List.of());
+
         when(notificationRepository.existsByEmployeeIdAndNotificationTypeAndMessageContaining(
                 any(), any(NotificationType.class), any())).thenReturn(true);
 
@@ -150,6 +149,110 @@ class AttendanceInactivityServiceTest {
         assertThat(record.getOvertimeMinutes()).isZero();
     }
 
+    @Test
+    void closeExpiredOpenSessions_doesNotAutomaticallyCheckoutAfterEightActiveHours() {
+        Employee employee = new Employee();
+        employee.setId(9L);
+        employee.setFullName("Target Test Employee");
+
+        LocalDate date = LocalDate.now(AttendanceService.COMPANY_ZONE);
+        LocalDateTime schedulerTime = date.atTime(20, 0);
+
+        AttendanceRecord record = new AttendanceRecord();
+        record.setId(10L);
+        record.setEmployee(employee);
+        record.setAttendanceDate(date);
+        record.setCheckInTime(date.atTime(9, 30));
+        record.setSessionStartedAt(schedulerTime.minusMinutes(10));
+        record.setLastActivityAt(schedulerTime.minusMinutes(5));
+        record.setAttendanceStatus("OPEN");
+        record.setClosedWorkMinutes(475);
+        record.setBreakMinutes(0);
+        record.setManualLunch(true);
+
+        when(attendanceRepository.findOpenRecordIds()).thenReturn(List.of(10L));
+        when(attendanceRepository.lockById(10L)).thenReturn(Optional.of(record));
+
+        AttendancePolicyService policy = new AttendancePolicyService(
+                attendanceRepository, auditRepository, selfieRepository, employeeRepository);
+        AttendanceInactivityService service = new AttendanceInactivityService(
+                employeeRepository, attendanceRepository, notificationRepository, notificationService, policy);
+
+        service.closeExpiredOpenSessions(schedulerTime);
+
+        assertThat(record.getCheckOutTime()).isNull();
+        assertThat(record.getAttendanceStatus()).isEqualTo("OPEN");
+        assertThat(record.getBlueFlag()).isNotEqualTo(true);
+    }
+    @Test
+    void closeExpiredOpenSessions_doesNotForceCheckoutBeforeEightActiveHours() {
+        Employee employee = new Employee();
+        employee.setId(11L);
+        employee.setFullName("Incomplete Work Test");
+
+        LocalDate date = LocalDate.now(AttendanceService.COMPANY_ZONE);
+        LocalDateTime schedulerTime = date.atTime(20, 0);
+
+        AttendanceRecord record = new AttendanceRecord();
+        record.setId(12L);
+        record.setEmployee(employee);
+        record.setAttendanceDate(date);
+        record.setCheckInTime(date.atTime(9, 30));
+        record.setSessionStartedAt(schedulerTime.minusHours(1));
+        record.setLastActivityAt(schedulerTime.minusMinutes(5));
+        record.setAttendanceStatus("OPEN");
+        record.setClosedWorkMinutes(300);
+        record.setBreakMinutes(0);
+        record.setManualLunch(true);
+
+        when(attendanceRepository.findOpenRecordIds()).thenReturn(List.of(12L));
+        when(attendanceRepository.lockById(12L)).thenReturn(Optional.of(record));
+
+        AttendancePolicyService policy = new AttendancePolicyService(
+                attendanceRepository, auditRepository, selfieRepository, employeeRepository);
+        AttendanceInactivityService service = new AttendanceInactivityService(
+                employeeRepository, attendanceRepository, notificationRepository, notificationService, policy);
+
+        service.closeExpiredOpenSessions(schedulerTime);
+
+        assertThat(record.getCheckOutTime()).isNull();
+        assertThat(record.getAttendanceStatus()).isEqualTo("OPEN");
+    }
+
+    @Test
+    void closeExpiredOpenSessions_doesNotCheckoutWhileEmployeeIsOnLunch() {
+        Employee employee = new Employee();
+        employee.setId(13L);
+        employee.setFullName("Lunch Test Employee");
+
+        LocalDate date = LocalDate.now(AttendanceService.COMPANY_ZONE);
+        LocalDateTime schedulerTime = date.atTime(20, 0);
+
+        AttendanceRecord record = new AttendanceRecord();
+        record.setId(14L);
+        record.setEmployee(employee);
+        record.setAttendanceDate(date);
+        record.setCheckInTime(date.atTime(9, 30));
+        record.setLunchStartedAt(schedulerTime.minusMinutes(30));
+        record.setLastActivityAt(schedulerTime.minusMinutes(30));
+        record.setAttendanceStatus("OPEN");
+        record.setClosedWorkMinutes(300);
+        record.setBreakMinutes(0);
+        record.setManualLunch(true);
+
+        when(attendanceRepository.findOpenRecordIds()).thenReturn(List.of(14L));
+        when(attendanceRepository.lockById(14L)).thenReturn(Optional.of(record));
+
+        AttendancePolicyService policy = new AttendancePolicyService(
+                attendanceRepository, auditRepository, selfieRepository, employeeRepository);
+        AttendanceInactivityService service = new AttendanceInactivityService(
+                employeeRepository, attendanceRepository, notificationRepository, notificationService, policy);
+
+        service.closeExpiredOpenSessions(schedulerTime);
+
+        assertThat(record.getCheckOutTime()).isNull();
+        assertThat(record.getAttendanceStatus()).isEqualTo("OPEN");
+    }
     @Test
     void alertChromeInactive_checksOutWhenTheDesktopIsIdleMoreThanThirtyMinutes() {
         Employee employee = new Employee();

@@ -51,6 +51,9 @@ public class PayrollService {
     @Autowired(required = false)
     private CompanyHolidayRepository companyHolidayRepository;
 
+    @Autowired(required = false)
+    private CompanyWorkingHoursSettingsService workingHoursSettingsService;
+
     @Value("${app.payroll.tax-rate:0.10}")
     private BigDecimal taxRate;
 
@@ -239,9 +242,11 @@ public class PayrollService {
         payrollRecord.setActualHours(BigDecimal.valueOf(hours.workedMinutes())
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
         payrollRecord.setWorkingDays(hours.presentDays());
+        int dailyRequiredMinutes = dailyRequiredMinutes(employee.getCompany() == null ? null : employee.getCompany().getCode());
         payrollRecord.setCasualLeave(BigDecimal.valueOf(hours.approvedCasualLeaveMinutes())
-                .divide(BigDecimal.valueOf(HoursPayPolicy.PAID_WORK_MINUTES), 2, RoundingMode.HALF_UP));
-        payrollRecord.setRequiredHours(BigDecimal.valueOf(9));
+                .divide(BigDecimal.valueOf(dailyRequiredMinutes), 2, RoundingMode.HALF_UP));
+        payrollRecord.setRequiredHours(BigDecimal.valueOf(dailyRequiredMinutes)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
 
         payrollRecord.setGrossSalary(grossSalary);
         payrollRecord.setTaxAmount(taxAmount);
@@ -547,6 +552,26 @@ public class PayrollService {
         }
     }
 
+
+    private int dailyRequiredMinutes(String companyCode) {
+        int fallback = standardDailyMinutes > 0 ? standardDailyMinutes : 540;
+        if (workingHoursSettingsService == null || companyCode == null || companyCode.isBlank()) {
+            return fallback;
+        }
+
+        String normalizedCode = companyCode.trim().toUpperCase(java.util.Locale.ROOT);
+        if (normalizedCode.contains("GGEA")) {
+            normalizedCode = "GORLE";
+        }
+
+        try {
+            int configured = workingHoursSettingsService.getSettings(normalizedCode)
+                    .getDailyRequiredMinutes();
+            return configured > 0 ? configured : fallback;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return fallback;
+        }
+    }
     private PayrollAutoComponentsResponse calculateAutoComponents(
             Employee employee,
             String payMonth,
@@ -570,7 +595,8 @@ public class PayrollService {
                 endDate,
                 gorle,
                 holidays) / HoursPayPolicy.DAY_MINUTES;
-        int expectedWorkMinutes = businessDays * HoursPayPolicy.DAY_MINUTES;
+        int dailyMinutes = dailyRequiredMinutes(companyCode);
+        int expectedWorkMinutes = businessDays * dailyMinutes;
 
         List<AttendanceRecord> records = attendanceRepository
                 .findByEmployee_IdAndAttendanceDateBetween(

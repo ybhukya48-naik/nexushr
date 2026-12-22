@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * Office day for CYOND and Gorle Group.
- * Shift starts at 09:30. 09:30–10:15 is the arrival buffer.
+ * Shift starts at 09:30. 09:30-10:15 is the arrival buffer.
  * 10:16 onward is a late arrival.
  * A day is 9 hours from check-in: 8 hours of work and 1 flexible lunch hour.
  * The employee chooses when to take that hour. It is not fixed at 1:00.
@@ -91,24 +91,27 @@ public final class AttendanceRules {
     }
 
     /**
-     * One flexible lunch hour per day. It is not removed from the morning.
-     * A break already taken counts toward that hour. Any lunch still due is
-     * removed only after 8 hours, so a 9 hour stay is 8 hours of work.
-     */
-    /**
-     * Paid time is active work plus actual lunch taken, up to 60 minutes.
-     * WORK_MINUTES remains the active-work and half-day threshold.
+     * Lunch credit is granted only after lunch has been explicitly completed.
+     * The two-argument overload counts active work only.
      */
     public static int payableWorkMinutes(int activeWorkMinutes, int breakMinutes) {
-        int active = Math.max(0, activeWorkMinutes);
-        int paidLunch = Math.min(LUNCH_MINUTES, Math.max(0, breakMinutes));
-        return active + paidLunch;
+        return Math.min(WORK_MINUTES, Math.max(0, activeWorkMinutes));
+    }
+
+    public static int payableWorkMinutes(
+            int activeWorkMinutes, int breakMinutes, boolean lunchTaken) {
+        int active = Math.min(WORK_MINUTES, Math.max(0, activeWorkMinutes));
+        if (!lunchTaken) {
+            return active;
+        }
+        int usedLunch = Math.min(LUNCH_MINUTES, Math.max(0, breakMinutes));
+        int unusedLunchCredit = LUNCH_MINUTES - usedLunch;
+        return Math.min(PRESENCE_MINUTES, active + unusedLunchCredit);
     }
 
     public static int workedMinutes(LocalDateTime start, LocalDateTime end) {
-        return sessionMinutes(start, end);
+        return Math.min(WORK_MINUTES, sessionMinutes(start, end));
     }
-
     public static boolean duringLunch(LocalTime time) {
         return time != null && !time.isBefore(LUNCH_START) && time.isBefore(LUNCH_END);
     }
@@ -197,8 +200,9 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
         if (!dayComplete(checkIn, checkOut, attendanceDate, now)) {
             return 0;
         }
-        int minutes = countedWorkMinutes(checkIn, checkOut, attendanceDate, storedWorkMinutes, breakMinutes, now);
-        return Math.min(PRESENCE_MINUTES, minutes);
+        int activeMinutes = countedWorkMinutes(
+                checkIn, checkOut, attendanceDate, storedWorkMinutes, breakMinutes, now);
+        return payableWorkMinutes(activeMinutes, breakMinutes);
     }
 
     /**
@@ -216,7 +220,7 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
             return 0;
         }
         if (checkOut != null) {
-            return Math.min(PRESENCE_MINUTES, Math.max(0, storedWorkMinutes));
+            return payableWorkMinutes(storedWorkMinutes, breakMinutes);
         }
         int raw = countedWorkMinutes(checkIn, null, attendanceDate, storedWorkMinutes, breakMinutes, now);
         int payable = payableWorkMinutes(raw, breakMinutes);
@@ -233,34 +237,80 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
             return 0;
         }
 
-        int activeMinutes = Math.max(0,
-                record.getWorkMinutes() == null ? 0 : record.getWorkMinutes());
         int breakMinutes = Math.max(0,
                 record.getBreakMinutes() == null ? 0 : record.getBreakMinutes());
 
-        if (record.isManualLunch()) {
-            int creditedLunch = Math.min(LUNCH_MINUTES, breakMinutes);
-            return Math.min(PRESENCE_MINUTES, activeMinutes + creditedLunch);
+        // A closed day receives the finalized unused-lunch credit.
+        if (record.getCheckOutTime() != null) {
+            int activeMinutes = Math.max(0,
+                    record.getWorkMinutes() == null ? 0 : record.getWorkMinutes());
+            if (record.isManualLunch()) {
+                return payableWorkMinutes(
+                        activeMinutes, breakMinutes,
+                        record.isLunchTaken() && record.getLunchStartedAt() == null);
+            }
+            return payableWorkMinutes(activeMinutes, breakMinutes);
         }
 
+        // New manual-lunch records store active work separately.
+        // While attendance is open, count active work only.
+        if (record.isManualLunch()) {
+            if (record.getCheckInTime() == null) {
+                int storedMinutes = Math.max(0,
+                        record.getWorkMinutes() == null ? 0 : record.getWorkMinutes());
+                return Math.min(WORK_MINUTES, storedMinutes);
+            }
+            int closedMinutes = Math.max(0,
+                    record.getClosedWorkMinutes() == null
+                            ? 0 : record.getClosedWorkMinutes());
+
+            LocalDateTime sessionStart = record.getSessionStartedAt();
+
+            // No active session means the employee is currently on lunch
+            // or has not resumed work yet.
+            if (sessionStart == null || record.getLunchStartedAt() != null) {
+                return Math.min(WORK_MINUTES, closedMinutes);
+            }
+
+            LocalDateTime end = now;
+
+            if (record.getEmployee() != null
+                    && !record.getEmployee().isSiteVisitor()) {
+                LocalDateTime confirmed = inactivityMeasuredFrom(
+                        record.getLastActivityAt(), sessionStart);
+
+                if (confirmed != null
+                        && now.isAfter(confirmed.plusMinutes(INACTIVE_LIMIT_MINUTES))) {
+                    end = confirmed;
+                }
+            }
+
+            int currentSessionMinutes = sessionMinutes(sessionStart, end);
+
+            return Math.min(
+                    WORK_MINUTES,
+                    closedMinutes + currentSessionMinutes);
+        }
+
+        // Preserve the existing calculation for legacy non-manual-lunch records.
         LocalDateTime checkIn = record.getCheckInTime();
         if (checkIn == null) {
             return 0;
         }
 
-        LocalDateTime end = record.getCheckOutTime() == null
-                ? now
-                : record.getCheckOutTime();
+        LocalDateTime end = now;
 
         LocalDateTime deadline = automaticLogoutAt(checkIn);
-        if (deadline != null && end.isAfter(deadline)) {
+        if (deadline != null
+                && end.isAfter(deadline)
+                && record.getAttendanceDate() != null
+                && record.getAttendanceDate().isBefore(now.toLocalDate())) {
             end = deadline;
         }
 
         int attendanceMinutes = sessionMinutes(checkIn, end);
         return Math.min(PRESENCE_MINUTES, Math.max(0, attendanceMinutes));
     }
-
     /**
      * A finished day uses the stored minutes. An open check-in counts from
      * that check-in until now. A forgotten day from before today stops at
@@ -288,6 +338,6 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
             return Math.max(0, storedWorkMinutes);
         }
         long presence = Duration.between(checkIn, end).toMinutes();
-        return (int) Math.max(0, presence - Math.max(0, breakMinutes));
+        return Math.min(WORK_MINUTES, (int) Math.max(0, presence - Math.max(0, breakMinutes)));
     }
 }

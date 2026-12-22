@@ -35,7 +35,7 @@ import {
   type AttendanceRecord,
   type DailyCheckInCount,
   type LeaveRequest,
-} from "./Attendance";
+} from "../attendance";
 import { isCompanyMatch } from "../utils/company";
 import { getWorkspaceCompany } from "../utils/workspace";
 import "./Dashboard.css";
@@ -84,14 +84,35 @@ function dutyName(value?: string) {
   return DUTY_CHOICES.find((choice) => choice.type === value)?.label || "Leave";
 }
 
-const PUBLIC_HOLIDAYS = [
-  { month: 1, day: 26, name: "Republic Day" },
-  { month: 8, day: 15, name: "Independence Day" },
-  { month: 10, day: 2, name: "Gandhi Jayanti" },
-  { month: 12, day: 25, name: "Christmas" },
+type HolidayMark = { date: string; name: string };
+
+const HOLIDAYS_2027: HolidayMark[] = [
+  { date: "2027-01-01", name: "New Year" },
+  { date: "2027-01-15", name: "Sankranthi" },
+  { date: "2027-01-26", name: "Republic Day" },
+  { date: "2027-03-10", name: "Ramzan" },
+  { date: "2027-04-07", name: "Ugadi" },
+  { date: "2027-06-07", name: "Bakrid" },
+  { date: "2027-08-04", name: "Ganesh Chathurthi" },
+  { date: "2027-10-02", name: "Gandhi Jayanthi" },
+  { date: "2027-10-29", name: "Diwali" },
+  { date: "2027-12-25", name: "Christmas" },
 ];
 
-type HolidayMark = { date: string; name: string };
+const MONTHLY_WORKING_DAYS_2027 = [
+  { month: "January", cyond: 23, gorle: 22 },
+  { month: "February", cyond: 24, gorle: 23 },
+  { month: "March", cyond: 26, gorle: 25 },
+  { month: "April", cyond: 25, gorle: 24 },
+  { month: "May", cyond: 26, gorle: 25 },
+  { month: "June", cyond: 25, gorle: 24 },
+  { month: "July", cyond: 27, gorle: 26 },
+  { month: "August", cyond: 25, gorle: 24 },
+  { month: "September", cyond: 26, gorle: 25 },
+  { month: "October", cyond: 24, gorle: 23 },
+  { month: "November", cyond: 26, gorle: 25 },
+  { month: "December", cyond: 26, gorle: 25 },
+];
 
 function kolkataClock(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -122,19 +143,7 @@ function asList<T>(value: unknown): T[] {
 }
 
 function upcomingHolidays(extra: CompanyHoliday[], company: string): HolidayMark[] {
-  const today = todayIso();
-  const year = Number(today.slice(0, 4));
-  const marks: HolidayMark[] = [];
-
-  for (const holiday of PUBLIC_HOLIDAYS) {
-    const month = String(holiday.month).padStart(2, "0");
-    const day = String(holiday.day).padStart(2, "0");
-    let date = `${year}-${month}-${day}`;
-    if (date < today) {
-      date = `${year + 1}-${month}-${day}`;
-    }
-    marks.push({ date, name: holiday.name });
-  }
+  const marks: HolidayMark[] = [...HOLIDAYS_2027];
 
   for (const holiday of asList<CompanyHoliday>(extra)) {
     if (!holiday?.holidayDate) {
@@ -144,15 +153,14 @@ function upcomingHolidays(extra: CompanyHoliday[], company: string): HolidayMark
     if (code && !isCompanyMatch(code, company)) {
       continue;
     }
-    if (holiday.holidayDate >= today) {
+    if (holiday.holidayDate >= "2027-01-01" && holiday.holidayDate <= "2027-12-31") {
       marks.push({ date: holiday.holidayDate, name: holiday.name });
     }
   }
 
   return marks
     .sort((a, b) => a.date.localeCompare(b.date))
-    .filter((holiday, index, all) => all.findIndex((item) => item.date === holiday.date) === index)
-    .slice(0, 3);
+    .filter((holiday, index, all) => all.findIndex((item) => item.date === holiday.date) === index);
 }
 
 function formatTimer(totalSeconds: number) {
@@ -1025,13 +1033,13 @@ export default function Dashboard() {
         </article>
         <article className="hr-card">
           <div className="hr-card-title">
-            <h3>Upcoming</h3>
+            <h3>2027 Holiday Calendar</h3>
           </div>
           {holidays.length === 0 ? (
             <p className="hr-empty">No holidays are saved yet.</p>
           ) : (
             <ul className="hr-holidays">
-              {holidays.slice(0, 4).map((holiday) => (
+              {holidays.map((holiday) => (
                 <li key={holiday.date}>
                   <strong>{holiday.name}</strong>
                   <span>{displayDate(holiday.date)}</span>
@@ -1042,6 +1050,49 @@ export default function Dashboard() {
         </article>
       </section>
 
+      <section className="hr-card hr-monthly-summary">
+        <div className="hr-card-title">
+          <h3>2027 Monthly Working Summary</h3>
+          <span>9 scheduled paid hours per working day</span>
+        </div>
+        <div className="hr-monthly-table-wrap">
+          <table className="hr-monthly-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>CYOND Days</th>
+                <th>CYOND Hours</th>
+                <th>Gorle Days</th>
+                <th>Gorle Hours</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MONTHLY_WORKING_DAYS_2027.map((row) => (
+                <tr key={row.month}>
+                  <td>{row.month}</td>
+                  <td>{row.cyond}</td>
+                  <td>{row.cyond * 9}</td>
+                  <td>{row.gorle}</td>
+                  <td>{row.gorle * 9}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Annual Total</th>
+                <th>303</th>
+                <th>2727</th>
+                <th>291</th>
+                <th>2619</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p className="hr-empty">
+          Both companies exclude Sundays and the 10 listed holidays.
+          Gorle Group also excludes second Saturdays; CYOND Saturdays are working days.
+        </p>
+      </section>
       <section className="hr-card hr-lunch">
         <div>
           <strong>Check in and check out</strong>

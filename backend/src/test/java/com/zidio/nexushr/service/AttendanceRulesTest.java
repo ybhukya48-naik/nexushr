@@ -35,7 +35,7 @@ class AttendanceRulesTest {
 
         assertEquals(AttendanceRules.WORK_MINUTES, day.closedWorkMinutes());
         assertEquals(45, day.breakMinutes());
-        assertEquals(525, AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
+        assertEquals(495, AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes(), true));
     }
 
     @Test
@@ -49,7 +49,7 @@ class AttendanceRulesTest {
     void nineHourStayIsEightHoursOfWork() {
         LocalDateTime in = LocalDateTime.of(2026, 10, 22, 9, 30);
         LocalDateTime out = in.plusHours(9);
-        assertEquals(AttendanceRules.PRESENCE_MINUTES, AttendanceRules.workedMinutes(in, out));
+        assertEquals(AttendanceRules.WORK_MINUTES, AttendanceRules.workedMinutes(in, out));
     }
 
     @Test
@@ -62,10 +62,30 @@ class AttendanceRulesTest {
         day.checkOut(in.plusHours(9));
 
         assertEquals(60, day.breakMinutes());
-        assertEquals(AttendanceRules.PRESENCE_MINUTES,
-                AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
+        assertEquals(AttendanceRules.WORK_MINUTES,
+                AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes(), true));
     }
 
+    @Test
+    void unusedLunchCreditRequiresCompletedLunch() {
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 0, false));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 15, false));
+        assertEquals(525, AttendanceRules.payableWorkMinutes(480, 15, true));
+        assertEquals(510, AttendanceRules.payableWorkMinutes(480, 30, true));
+        assertEquals(495, AttendanceRules.payableWorkMinutes(480, 45, true));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 60, true));
+        assertEquals(240, AttendanceRules.payableWorkMinutes(240, 0, false));
+    }
+
+    @Test
+    void twoArgumentCalculationDoesNotGrantLunchCredit() {
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 0));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 30));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 45));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(480, 60));
+        assertEquals(240, AttendanceRules.payableWorkMinutes(240, 0));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(600, 0));
+    }
     @Test
     void sundaysAndRepublicDayAreNotWorkingDays() {
         assertFalse(AttendanceRules.isWorkingDay(LocalDate.of(2026, 10, 25), false));

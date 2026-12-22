@@ -1376,3 +1376,30 @@ export async function emailPayslip(id: number): Promise<string> {
 
   return response.text();
 }
+
+export interface WorkingHoursSettings {
+  companyCode: string;
+  shiftStart: string;
+  arrivalBufferEnd: string;
+  dailyRequiredMinutes: number;
+  flexibleLunch: boolean;
+}
+
+export function getWorkingHoursSettings(companyCode: string) {
+  return request<WorkingHoursSettings>(
+    `/working-hours-settings/${encodeURIComponent(companyCode)}`,
+  );
+}
+
+export function updateWorkingHoursSettings(
+  companyCode: string,
+  settings: Omit<WorkingHoursSettings, "companyCode">,
+) {
+  return request<WorkingHoursSettings>(
+    `/working-hours-settings/${encodeURIComponent(companyCode)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    },
+  );
+}

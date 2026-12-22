@@ -181,8 +181,8 @@ public class AttendancePolicyService {
         record.setSessionStartedAt(null);
         record.setClosedWorkMinutes(day.closedWorkMinutes());
         record.setBreakMinutes(day.breakMinutes());
-        record.setWorkMinutes(AttendanceRules.payableWorkMinutes(
-                day.closedWorkMinutes(), day.breakMinutes()));
+        record.setWorkMinutes(Math.min(
+                AttendanceRules.WORK_MINUTES, day.closedWorkMinutes()));
         record.setAttendanceStatus("IDLE");
         record.setLastActivityAt(at);
         record.setSessionIdleMinutes(0);
@@ -207,7 +207,24 @@ public class AttendancePolicyService {
         closeAt(record, checkoutAt, "Automatic check-out 9 hours after check-in. The attendance record is kept.");
     }
 
+    public void automaticCheckoutAtWorkTarget(AttendanceRecord record, LocalDateTime checkoutAt) {
+        if (record == null || record.getCheckInTime() == null
+                || record.getCheckOutTime() != null || checkoutAt == null) {
+            return;
+        }
+        closeAt(record, checkoutAt,
+                "Automatic check-out after completing 8 hours of active work.", false);
+    }
+
     private void closeAt(AttendanceRecord record, LocalDateTime checkoutAt, String detail) {
+        closeAt(record, checkoutAt, detail, true);
+    }
+
+    private void closeAt(
+            AttendanceRecord record,
+            LocalDateTime checkoutAt,
+            String detail,
+            boolean flagAutomaticLogout) {
         AttendanceDay day = new AttendanceDay();
         int closed = record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes();
         day.restore(
@@ -223,15 +240,12 @@ public class AttendancePolicyService {
             record.setSessionStartedAt(null);
             record.setClosedWorkMinutes(day.closedWorkMinutes());
             record.setBreakMinutes(day.breakMinutes());
-            int totalWorkedMinutes = record.isManualLunch()
-                    ? day.closedWorkMinutes()
-                    : AttendanceRules.payableWorkMinutes(
-                            day.closedWorkMinutes(), day.breakMinutes());
+            int totalWorkedMinutes = Math.min(
+                    AttendanceRules.WORK_MINUTES, day.closedWorkMinutes());
 
-            // Credit up to 9 hours of presence; track overtime after 8 working hours.
-            record.setWorkMinutes(Math.min(AttendanceRules.PRESENCE_MINUTES, totalWorkedMinutes));
-            record.setOvertimeMinutes(Math.max(
-                    0, totalWorkedMinutes - AttendanceRules.WORK_MINUTES));
+            // Store active work separately. Unused lunch credit is calculated for payroll.
+            record.setWorkMinutes(totalWorkedMinutes);
+            record.setOvertimeMinutes(0);
             record.setAttendanceStatus("CLOSED");
         } catch (IllegalStateException ex) {
             if (record.getCheckOutTime() == null) {
@@ -239,10 +253,13 @@ public class AttendancePolicyService {
             }
             record.setAttendanceStatus("BLUE_FLAG");
         }
-        record.setBlueFlag(true);
+        if (flagAutomaticLogout) {
+            record.setBlueFlag(true);
+            applyMonthPenalties(record);
+        }
         record.setLastActivityAt(checkoutAt);
-        applyMonthPenalties(record);
-        audit(record, record.getEmployee(), "AUTO_LOGOUT", detail);
+        audit(record, record.getEmployee(),
+                flagAutomaticLogout ? "AUTO_LOGOUT" : "WORK_TARGET_CHECKOUT", detail);
     }
 
     public void markMissingLogout(AttendanceRecord record) {
@@ -267,7 +284,7 @@ public class AttendancePolicyService {
         record.setRedFlag(true);
         applyMonthPenalties(record);
         audit(record, record.getEmployee(), "RED_FLAG",
-                "Did not resume within 15 minutes after the 1:00–1:45 lunch. Three red flags deduct half a day.");
+                "Did not resume within 15 minutes after the 1:00-1:45 lunch. Three red flags deduct half a day.");
     }
 
     @Transactional
