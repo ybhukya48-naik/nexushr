@@ -1160,6 +1160,8 @@ public class AttendanceService {
                     : companyHolidayCalendar.forCompany(holidayRows, companyCode);
             int expectedWorkMinutes = HoursPayPolicy.expectedMinutes(
                     effectiveStart, endDate, gorle, holidays);
+            int monthlyExpectedMinutes = HoursPayPolicy.expectedMinutes(
+                    startDate, endDate, gorle, holidays);
 
             List<AttendanceRecord> records = attendanceByEmployee.getOrDefault(employee.getId(), List.of());
 
@@ -1209,7 +1211,7 @@ public class AttendanceService {
             CtcSalarySplit.Parts parts = CtcSalarySplit.split(
                     monthlyCtc,
                     payableWorkedMinutes + paidLeaveMinutes,
-                    HoursPayPolicy.MONTHLY_SALARY_MINUTES);
+                    monthlyExpectedMinutes);
 
             BigDecimal incentives = payroll.getBonus() == null ? BigDecimal.ZERO : payroll.getBonus();
             BigDecimal grossSalary = parts.earnings().add(incentives).setScale(2, RoundingMode.HALF_UP);
