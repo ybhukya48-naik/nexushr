@@ -1,4 +1,4 @@
-﻿package com.zidio.nexushr.service;
+package com.zidio.nexushr.service;
 
 import com.zidio.nexushr.domain.AttendanceRecord;
 import com.zidio.nexushr.domain.Employee;
@@ -120,7 +120,7 @@ class AttendanceInactivityServiceTest {
         record.setEmployee(employee);
         record.setAttendanceDate(date);
         record.setCheckInTime(checkIn);
-        record.setSessionStartedAt(lastActivity);
+        record.setSessionStartedAt(checkIn);
         record.setLastActivityAt(lastActivity);
         record.setAttendanceStatus("OPEN");
         record.setClosedWorkMinutes(475);
@@ -145,7 +145,7 @@ class AttendanceInactivityServiceTest {
 
         assertThat(record.getCheckOutTime()).isEqualTo(date.atTime(19, 0));
         assertThat(record.getAttendanceStatus()).isEqualTo("CLOSED");
-        assertThat(record.getWorkMinutes()).isEqualTo(AttendanceRules.WORK_MINUTES);
+        assertThat(record.getWorkMinutes()).isEqualTo(AttendanceRules.PRESENCE_MINUTES);
         assertThat(record.getOvertimeMinutes()).isZero();
     }
 

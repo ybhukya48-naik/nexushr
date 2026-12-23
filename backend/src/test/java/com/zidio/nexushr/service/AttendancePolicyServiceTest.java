@@ -167,7 +167,7 @@ class AttendancePolicyServiceTest {
                 .isEqualTo(LocalDateTime.of(2026, 10, 22, 18, 30));
         assertThat(record.getBlueFlag()).isTrue();
         assertThat(record.getAttendanceStatus()).isEqualTo("CLOSED");
-        assertThat(record.getWorkMinutes()).isEqualTo(480);
+        assertThat(record.getWorkMinutes()).isEqualTo(540);
         verify(auditRepository).save(any());
     }
 

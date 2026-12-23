@@ -91,26 +91,26 @@ public final class AttendanceRules {
     }
 
     /**
-     * Lunch credit is granted only after lunch has been explicitly completed.
-     * The two-argument overload counts active work only.
+     * Counts active work only. Completed lunch is added separately.
      */
     public static int payableWorkMinutes(int activeWorkMinutes, int breakMinutes) {
-        return Math.min(WORK_MINUTES, Math.max(0, activeWorkMinutes));
+        return Math.min(PRESENCE_MINUTES, Math.max(0, activeWorkMinutes));
     }
 
+    /**
+     * Counts active work plus actual completed lunch, capped at 9 hours.
+     */
     public static int payableWorkMinutes(
-            int activeWorkMinutes, int breakMinutes, boolean lunchTaken) {
-        int active = Math.min(WORK_MINUTES, Math.max(0, activeWorkMinutes));
-        if (!lunchTaken) {
-            return active;
-        }
-        int usedLunch = Math.min(LUNCH_MINUTES, Math.max(0, breakMinutes));
-        int unusedLunchCredit = LUNCH_MINUTES - usedLunch;
-        return Math.min(PRESENCE_MINUTES, active + unusedLunchCredit);
+            int activeWorkMinutes, int completedLunchMinutes, boolean lunchCompleted) {
+        int active = Math.max(0, activeWorkMinutes);
+        int lunch = lunchCompleted
+                ? Math.min(LUNCH_MINUTES, Math.max(0, completedLunchMinutes))
+                : 0;
+        return Math.min(PRESENCE_MINUTES, active + lunch);
     }
 
     public static int workedMinutes(LocalDateTime start, LocalDateTime end) {
-        return Math.min(WORK_MINUTES, sessionMinutes(start, end));
+        return Math.min(PRESENCE_MINUTES, sessionMinutes(start, end));
     }
     public static boolean duringLunch(LocalTime time) {
         return time != null && !time.isBefore(LUNCH_START) && time.isBefore(LUNCH_END);
@@ -149,13 +149,7 @@ public final class AttendanceRules {
      * are added beyond the 8-hour payable day).
      */
     public static LocalDateTime automaticLogoutAt(LocalDateTime checkIn) {
-        if (checkIn == null) {
-            return null;
-        }
-LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
-        LocalDateTime maximumDeadline = checkIn.toLocalDate().atTime(19, 30);
-        return nineHourDeadline.isBefore(maximumDeadline)
-                ? nineHourDeadline : maximumDeadline;
+        return checkIn == null ? null : checkIn.plusMinutes(PRESENCE_MINUTES);
     }
 
     /** The person is still at the computer after the 9 hours, so extra time can be checked out manually. */
@@ -245,31 +239,44 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
             int activeMinutes = Math.max(0,
                     record.getWorkMinutes() == null ? 0 : record.getWorkMinutes());
             if (record.isManualLunch()) {
-                return payableWorkMinutes(
-                        activeMinutes, breakMinutes,
-                        record.isLunchTaken() && record.getLunchStartedAt() == null);
+                int completedLunchMinutes =
+                        record.isLunchTaken() && record.getLunchStartedAt() == null
+                                ? Math.min(LUNCH_MINUTES, Math.max(0,
+                                        record.getLunchMinutes() == null
+                                                ? 0 : record.getLunchMinutes()))
+                                : 0;
+                return Math.min(PRESENCE_MINUTES,
+                        activeMinutes + completedLunchMinutes);
             }
             return payableWorkMinutes(activeMinutes, breakMinutes);
         }
 
         // New manual-lunch records store active work separately.
-        // While attendance is open, count active work only.
+// Add only lunch time that has actually been completed.
         if (record.isManualLunch()) {
+            int completedLunchMinutes =
+                    record.isLunchTaken() && record.getLunchStartedAt() == null
+                            ? Math.min(LUNCH_MINUTES, Math.max(0,
+                                    record.getLunchMinutes() == null
+                                            ? 0 : record.getLunchMinutes()))
+                            : 0;
+
             if (record.getCheckInTime() == null) {
                 int storedMinutes = Math.max(0,
                         record.getWorkMinutes() == null ? 0 : record.getWorkMinutes());
-                return Math.min(WORK_MINUTES, storedMinutes);
+                return Math.min(PRESENCE_MINUTES,
+                        storedMinutes + completedLunchMinutes);
             }
+
             int closedMinutes = Math.max(0,
                     record.getClosedWorkMinutes() == null
                             ? 0 : record.getClosedWorkMinutes());
 
             LocalDateTime sessionStart = record.getSessionStartedAt();
 
-            // No active session means the employee is currently on lunch
-            // or has not resumed work yet.
             if (sessionStart == null || record.getLunchStartedAt() != null) {
-                return Math.min(WORK_MINUTES, closedMinutes);
+                return Math.min(PRESENCE_MINUTES,
+                        closedMinutes + completedLunchMinutes);
             }
 
             LocalDateTime end = now;
@@ -287,9 +294,8 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
 
             int currentSessionMinutes = sessionMinutes(sessionStart, end);
 
-            return Math.min(
-                    WORK_MINUTES,
-                    closedMinutes + currentSessionMinutes);
+            return Math.min(PRESENCE_MINUTES,
+                    closedMinutes + currentSessionMinutes + completedLunchMinutes);
         }
 
         // Preserve the existing calculation for legacy non-manual-lunch records.
@@ -338,6 +344,6 @@ LocalDateTime nineHourDeadline = checkIn.plusMinutes(PRESENCE_MINUTES);
             return Math.max(0, storedWorkMinutes);
         }
         long presence = Duration.between(checkIn, end).toMinutes();
-        return Math.min(WORK_MINUTES, (int) Math.max(0, presence - Math.max(0, breakMinutes)));
+        return Math.min(PRESENCE_MINUTES, (int) Math.max(0, presence - Math.max(0, breakMinutes)));
     }
 }

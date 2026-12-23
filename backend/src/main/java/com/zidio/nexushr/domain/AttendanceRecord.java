@@ -65,6 +65,9 @@ public class AttendanceRecord {
     @Column(name = "break_minutes", nullable = false)
     private Integer breakMinutes = 0;
 
+    @Column(name = "lunch_minutes", nullable = false)
+    private Integer lunchMinutes = 0;
+
     @Column(name = "manual_lunch", nullable = false)
     private boolean manualLunch;
 
@@ -177,7 +180,7 @@ public class AttendanceRecord {
                         end = confirmed;
                     }
                 }
-                return Math.min(AttendanceRules.WORK_MINUTES,
+                return Math.min(AttendanceRules.PRESENCE_MINUTES,
                         closed + AttendanceRules.sessionMinutes(sessionStartedAt, end));
             }
             LocalDateTime deadline = AttendanceRules.automaticLogoutAt(checkInTime);
@@ -220,7 +223,7 @@ public class AttendanceRecord {
 
     public Integer getOvertimeMinutes() {
         if (manualLunch && checkOutTime == null && checkInTime != null) {
-            return Math.max(0, getWorkMinutes() - AttendanceRules.WORK_MINUTES);
+            return Math.max(0, getWorkMinutes() - AttendanceRules.PRESENCE_MINUTES);
         }
         return overtimeMinutes;
     }
@@ -251,6 +254,15 @@ public class AttendanceRecord {
 
     public void setBreakMinutes(Integer breakMinutes) {
         this.breakMinutes = breakMinutes;
+    }
+
+    public Integer getLunchMinutes() {
+        return lunchMinutes;
+    }
+
+    public void setLunchMinutes(Integer lunchMinutes) {
+        this.lunchMinutes = Math.max(0, Math.min(60,
+                lunchMinutes == null ? 0 : lunchMinutes));
     }
 
     public boolean isManualLunch() {

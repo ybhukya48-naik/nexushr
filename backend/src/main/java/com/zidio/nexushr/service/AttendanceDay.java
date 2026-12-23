@@ -34,7 +34,8 @@ public final class AttendanceDay {
         if (this.sessionStartedAt == null
                 && this.firstCheckIn != null
                 && this.lastCheckOut == null
-                && !"INACTIVE".equals(this.status)) {
+                && !"INACTIVE".equals(this.status)
+                && !"LUNCH".equalsIgnoreCase(this.status)) {
             this.sessionStartedAt = this.firstCheckIn;
         }
     }
@@ -116,3 +117,4 @@ public final class AttendanceDay {
         return (int) minutes;
     }
 }
+
