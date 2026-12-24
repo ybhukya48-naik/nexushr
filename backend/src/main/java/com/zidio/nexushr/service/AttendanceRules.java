@@ -149,7 +149,19 @@ public final class AttendanceRules {
      * are added beyond the 8-hour payable day).
      */
     public static LocalDateTime automaticLogoutAt(LocalDateTime checkIn) {
-        return checkIn == null ? null : checkIn.plusMinutes(PRESENCE_MINUTES);
+        if (checkIn == null) {
+            return null;
+        }
+
+        LocalDateTime nineHoursAfterCheckIn =
+                checkIn.plusMinutes(PRESENCE_MINUTES);
+
+        LocalDateTime companyCutoff =
+                checkIn.toLocalDate().atTime(19, 30);
+
+        return nineHoursAfterCheckIn.isBefore(companyCutoff)
+                ? nineHoursAfterCheckIn
+                : companyCutoff;
     }
 
     /** The person is still at the computer after the 9 hours, so extra time can be checked out manually. */

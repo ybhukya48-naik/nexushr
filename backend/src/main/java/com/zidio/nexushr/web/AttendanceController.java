@@ -210,7 +210,7 @@ public class AttendanceController {
     }
 
     public record TeamAttendance(Long employeeId, LocalDateTime checkInTime,
-                                 LocalDateTime checkOutTime, boolean onLunch) {}
+                                 LocalDateTime checkOutTime, boolean onLunch, String checkoutReason) {}
 
     @GetMapping("/team-today")
     @PreAuthorize("hasRole('MANAGER')")
@@ -221,7 +221,7 @@ public class AttendanceController {
                         && !record.getEmployee().getId().equals(self)
                         && authorizationService.canSeeEmployee(record.getEmployee(), authentication))
                 .map(record -> new TeamAttendance(record.getEmployee().getId(),
-                        record.getCheckInTime(), record.getCheckOutTime(), record.getLunchStartedAt() != null))
+                        record.getCheckInTime(), record.getCheckOutTime(), record.getLunchStartedAt() != null, record.getCheckoutReason()))
                 .toList();
     }
 

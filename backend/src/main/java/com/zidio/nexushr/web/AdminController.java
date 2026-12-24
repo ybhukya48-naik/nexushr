@@ -90,6 +90,7 @@ public class AdminController {
             row.put("attendanceStatus", attendanceStatus);
             row.put("checkInTime", record == null ? null : record.getCheckInTime());
             row.put("checkOutTime", record == null ? null : record.getCheckOutTime());
+            row.put("checkoutReason", record == null ? null : record.getCheckoutReason());
             row.put("siteVisitor", employee.isSiteVisitor());
             row.put("blueFlag", record != null && Boolean.TRUE.equals(record.getBlueFlag()));
             row.put("yellowFlag", record != null && Boolean.TRUE.equals(record.getYellowFlag()));

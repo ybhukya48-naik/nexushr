@@ -30,6 +30,7 @@ import {
   formatHoursSeconds,
   isLunchBreak,
   isWindowsComputer,
+  checkoutReasonLabel,
   monthDateKeys,
   shownCheckOut,
   type AttendanceRecord,
@@ -488,7 +489,8 @@ export default function Dashboard() {
           ? `Check out ${clock(checkOut)}`
           : "Still in";
     const extra = dayExtraSeconds(row, clockNow);
-    return `Check in ${clock(row.checkInTime)} · ${state} · ${Math.floor(minutes / 60)}h ${minutes % 60}m${extra > 0 ? ` · Extra ${formatHoursSeconds(extra)}` : ""}`;
+    const reason = row.checkoutReason ? ` · ${checkoutReasonLabel(row.checkoutReason)}` : "";
+    return `Check in ${clock(row.checkInTime)} · ${state} · ${Math.floor(minutes / 60)}h ${minutes % 60}m${extra > 0 ? ` · Extra ${formatHoursSeconds(extra)}` : ""}${reason}`;
   }
   const idleWarnings = todayRows.filter((row) => row.yellowFlag).length;
   const maxPresent = Math.max(1, ...week.map((day) => day.present));
@@ -1183,13 +1185,14 @@ export default function Dashboard() {
                 <th>Employee</th>
                 <th>Check in</th>
                 <th>Check out</th>
+                <th>Checkout reason</th>
                 <th>Working hours</th>
               </tr>
             </thead>
             <tbody>
               {shownPeople.length === 0 ? (
                 <tr>
-                  <td colSpan={4}>No employees for this company.</td>
+                  <td colSpan={5}>No employees for this company.</td>
                 </tr>
               ) : shownPeople.map((person) => {
                 const row = (rosterDate === today ? todayRows : rangeRows).find((item) => item.employee?.id === person.id && String(item.attendanceDate ?? "").slice(0, 10) === rosterDate);
@@ -1212,9 +1215,18 @@ export default function Dashboard() {
                           : ""}
                       </span>
                     </td>
-                    <td>{row?.checkInTime ? clock(row.checkInTime) : "—"}</td>
-                    <td>{checkOut ? clock(checkOut) : row?.checkInTime ? "Still in" : "—"}</td>
-                    <td>{row?.checkInTime ? `${Math.floor(clockedWorkMinutes(row) / 60)}h ${clockedWorkMinutes(row) % 60}m` : "No check-in"}</td>
+                    <td>{row?.checkInTime ? clock(row.checkInTime) : "\u2014"}</td>
+                    <td>{checkOut ? clock(checkOut) : row?.checkInTime ? "Still in" : "\u2014"}</td>
+                    <td>{row?.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "\u2014"}</td>
+                    <td>
+                      {row?.checkInTime
+                        ? `${Math.floor(clockedWorkMinutes(row) / 60)}h ${clockedWorkMinutes(row) % 60}m`
+                        : row?.attendanceStatus === "LEAVE" ? "Leave"
+                        : row?.attendanceStatus === "WEEK_OFF" ? "Week Off"
+                        : row?.attendanceStatus === "HOLIDAY" ? "Holiday"
+                        : row?.attendanceStatus === "INACTIVE" ? "Inactive"
+                        : "No check-in"}
+                    </td>
                   </tr>
                 );
               })}
@@ -1283,6 +1295,7 @@ export default function Dashboard() {
                 <th>Date</th>
                 <th>Check in</th>
                 <th>Check out</th>
+                <th>Checkout reason</th>
                 <th>Working hours</th>
               </tr>
             </thead>
@@ -1297,9 +1310,18 @@ export default function Dashboard() {
                 return (
                   <tr key={date}>
                     <td>{displayDate(date)}</td>
-                    <td>{row?.checkInTime ? clock(row.checkInTime) : "—"}</td>
-                    <td>{checkOut ? clock(checkOut) : row?.checkInTime ? "Still in" : "—"}</td>
-                    <td>{row?.checkInTime ? `${Math.floor(clockedWorkMinutes(row) / 60)}h ${clockedWorkMinutes(row) % 60}m` : "No check-in"}</td>
+                    <td>{row?.checkInTime ? clock(row.checkInTime) : "\u2014"}</td>
+                    <td>{checkOut ? clock(checkOut) : row?.checkInTime ? "Still in" : "\u2014"}</td>
+                    <td>{row?.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "\u2014"}</td>
+                    <td>
+                      {row?.checkInTime
+                        ? `${Math.floor(clockedWorkMinutes(row) / 60)}h ${clockedWorkMinutes(row) % 60}m`
+                        : row?.attendanceStatus === "LEAVE" ? "Leave"
+                        : row?.attendanceStatus === "WEEK_OFF" ? "Week Off"
+                        : row?.attendanceStatus === "HOLIDAY" ? "Holiday"
+                        : row?.attendanceStatus === "INACTIVE" ? "Inactive"
+                        : "No check-in"}
+                    </td>
                   </tr>
                 );
               })}

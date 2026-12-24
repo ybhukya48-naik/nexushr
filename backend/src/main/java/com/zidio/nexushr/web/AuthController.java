@@ -277,8 +277,12 @@ public class AuthController {
                 }
 
                 String email = text(row, 0);
-                if (email == null || email.isBlank()) {
-                    email = normalizedUsername.toLowerCase();
+
+                if (email == null || email.isBlank()
+                        || !email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                            "message", "Your account must have a valid registered email address."
+                    ));
                 }
                 String role = text(row, 3);
                 if (role == null || role.isBlank()) {
@@ -316,21 +320,37 @@ public class AuthController {
         }
     }
 
-    static String signInIdentifierError(String companyCode, String employeeCode, String typed, String role) {
+    static String signInIdentifierError(
+            String companyCode,
+            String employeeCode,
+            String typed,
+            String role) {
+
         String value = typed == null ? "" : typed.trim();
+
         boolean email = value.contains("@");
-        boolean code = employeeCode != null && employeeCode.equalsIgnoreCase(value);
+        boolean code = employeeCode != null
+                && employeeCode.equalsIgnoreCase(value);
+
         boolean privileged = "SUPER_ADMIN".equalsIgnoreCase(role)
                 || "ADMIN".equalsIgnoreCase(role)
                 || "HR".equalsIgnoreCase(role);
+
         if (privileged) {
             if (email || code) {
                 return null;
             }
+
             return "Use the saved email or employee code for this management account.";
         }
+
+        if ("GORLE".equalsIgnoreCase(companyCode) && code) {
+            return null;
+        }
+
         return email ? null : "Employees and managers sign in with their email address.";
     }
+
 
     private static Map<String, Object> loginClaims(String role, Object employeeId) {
         Long id = toLong(employeeId);

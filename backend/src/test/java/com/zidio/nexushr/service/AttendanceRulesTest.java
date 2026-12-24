@@ -92,4 +92,26 @@ class AttendanceRulesTest {
         assertFalse(AttendanceRules.isWorkingDay(LocalDate.of(2026, 1, 26), false));
         assertTrue(AttendanceRules.isWorkingDay(LocalDate.of(2026, 10, 22), false));
     }
+    @Test
+    void automaticLogoutUsesNineHoursOr1930WhicheverComesFirst() {
+        assertEquals(
+                LocalDateTime.of(2026, 10, 22, 18, 30),
+                AttendanceRules.automaticLogoutAt(
+                        LocalDateTime.of(2026, 10, 22, 9, 30)));
+
+        assertEquals(
+                LocalDateTime.of(2026, 10, 22, 19, 15),
+                AttendanceRules.automaticLogoutAt(
+                        LocalDateTime.of(2026, 10, 22, 10, 15)));
+
+        assertEquals(
+                LocalDateTime.of(2026, 10, 22, 19, 30),
+                AttendanceRules.automaticLogoutAt(
+                        LocalDateTime.of(2026, 10, 22, 10, 30)));
+
+        assertEquals(
+                LocalDateTime.of(2026, 10, 22, 19, 30),
+                AttendanceRules.automaticLogoutAt(
+                        LocalDateTime.of(2026, 10, 22, 11, 30)));
+    }
 }

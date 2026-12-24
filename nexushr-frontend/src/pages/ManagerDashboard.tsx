@@ -10,6 +10,7 @@ import {
   formatHoursSeconds,
   isLunchBreak,
   isWindowsComputer,
+  checkoutReasonLabel,
   shownCheckOut,
   type AttendanceRecord,
 } from "../attendance";
@@ -159,8 +160,16 @@ export default function ManagerDashboard() {
   }
 
   function teamAttendance(employeeId?: number) {
-    const row = todayRows.find((item) => item.employee?.id === employeeId && item.checkInTime);
-    if (!row?.checkInTime) return { in: "—", out: "—", status: "No check-in", hours: "0h 0m" };
+    const row = todayRows.find((item) => item.employee?.id === employeeId);
+    if (!row?.checkInTime) {
+      const status = row?.attendanceStatus;
+      const label = status === "LEAVE" ? "Leave"
+        : status === "WEEK_OFF" ? "Week Off"
+        : status === "HOLIDAY" ? "Holiday"
+        : status === "INACTIVE" ? "Inactive"
+        : "No check-in";
+      return { in: "—", out: "—", status: label, hours: "0h 0m" };
+    }
     const minutes = clockedWorkMinutes(row, clockNow);
     const out = shownCheckOut(row);
     const status = row.attendanceStatus === "LUNCH"
@@ -175,6 +184,7 @@ export default function ManagerDashboard() {
       out: out ? clock(out) : "—",
       status,
       hours: `${Math.floor(minutes / 60)}h ${minutes % 60}m`,
+      reason: row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "—",
     };
   }
 
@@ -264,6 +274,7 @@ export default function ManagerDashboard() {
                   <th>Designation</th>
                   <th>Check in</th>
                   <th>Check out</th>
+                  <th>Checkout reason</th>
                   <th>Status</th>
                   <th>Hours</th>
                 </tr>
@@ -277,6 +288,7 @@ export default function ManagerDashboard() {
                       <td>{member.designation || member.department}</td>
                       <td>{att.in}</td>
                       <td>{att.out}</td>
+                      <td>{att.reason}</td>
                       <td>{att.status}</td>
                       <td>{att.hours}</td>
                     </tr>

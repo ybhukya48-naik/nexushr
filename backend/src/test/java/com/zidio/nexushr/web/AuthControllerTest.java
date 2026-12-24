@@ -184,20 +184,31 @@ class AuthControllerTest {
     }
 
     @Test
-    void login_withEmployeeCode_rejectsUseOfEmailInstead() throws Exception {
+    void login_withGorleEmployeeCode_returnsTokenUsingRegisteredEmail() throws Exception {
         String hash = new BCryptPasswordEncoder().encode("newpassword1");
+
         when(employeeRepository.findLoginMatches("GG100"))
                 .thenReturn(List.<Object[]>of(new Object[]{
-                        "staff@gorlegroup.com", hash, "GG100", "EMPLOYEE", true, "ACTIVE", "Staff Name", "GORLE"
+                        "staff@gorlegroup.com", hash, "GG100", "EMPLOYEE",
+                        true, "ACTIVE", "Staff Name", "GORLE", true, true
                 }));
+
+        when(jwtTokenService.generate(anyString(), anyMap()))
+                .thenReturn("employee-token");
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"GG100","password":"newpassword1"}
                                 """))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Employees and managers sign in with their email address."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("employee-token"))
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+
+        verify(jwtTokenService).generate(
+                eq("staff@gorlegroup.com"),
+                anyMap()
+        );
     }
 
     @Test

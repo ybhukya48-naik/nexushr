@@ -17,6 +17,7 @@ import {
   formatHoursSeconds,
   isLunchBreak,
   isWindowsComputer,
+  checkoutReasonLabel,
   type AttendanceRecord,
 } from "../attendance";
 import { asWorkspaceCompany, getWorkspaceCompany } from "../utils/workspace";
@@ -55,22 +56,31 @@ function isChairman(row: AdminEmployeeRow) {
 
 function punchLine(row: AdminEmployeeRow) {
   if (!row.checkInTime) {
+    const status = (row.attendanceStatus || "").toUpperCase();
+    if (status === "LEAVE") return "Leave";
+    if (status === "WEEK_OFF") return "Week Off";
+    if (status === "HOLIDAY") return "Holiday";
+    if (status === "INACTIVE") return "Inactive";
     return "No check-in";
   }
-  if (row.attendanceStatus === "LUNCH") {
-    return `In ${formatClock(row.checkInTime)} · On lunch`;
-  }
+  if (row.attendanceStatus === "LUNCH") return `In ${formatClock(row.checkInTime)} · On lunch`;
   if (row.attendanceStatus === "IDLE") {
-    return `In ${formatClock(row.checkInTime)} · Idle checkout ${formatClock(row.checkOutTime)}`;
+    const reason = row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "Idle checkout";
+    return `In ${formatClock(row.checkInTime)} · Out ${formatClock(row.checkOutTime)} · ${reason}`;
   }
-  if (!row.checkOutTime) {
-    return `In ${formatClock(row.checkInTime)} · Still in`;
-  }
-  return `In ${formatClock(row.checkInTime)} · Out ${formatClock(row.checkOutTime)}`;
+  if (!row.checkOutTime) return `In ${formatClock(row.checkInTime)} · Still in`;
+  const reason = row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "—";
+  return `In ${formatClock(row.checkInTime)} · Out ${formatClock(row.checkOutTime)} · ${reason}`;
 }
 
 function statusLabel(status?: string | null) {
   switch ((status || "").toUpperCase()) {
+    case "LEAVE":
+      return "Leave";
+    case "WEEK_OFF":
+      return "Week Off";
+    case "HOLIDAY":
+      return "Holiday";
     case "OPEN":
       return "Still in";
     case "LUNCH":
@@ -172,7 +182,10 @@ export default function AdminDashboard() {
   const signedInToday = staff.filter((row) => row.checkInTime);
   const onLunch = active.filter((row) => row.attendanceStatus === "LUNCH");
   const idleOut = active.filter((row) => row.attendanceStatus === "IDLE");
-  const missingCheckIn = active.filter((row) => !row.checkInTime);
+  const missingCheckIn = active.filter((row) =>
+    !row.checkInTime &&
+    !["WEEK_OFF", "HOLIDAY"].includes((row.attendanceStatus || "").toUpperCase())
+  );
   const missingCheckOut = active.filter((row) => row.checkInTime && !row.checkOutTime && row.attendanceStatus !== "LUNCH");
   const companyName = company === "GORLE" ? "Gorle Group" : "CYOND";
   const displayName = me?.fullName?.trim() || "Admin";

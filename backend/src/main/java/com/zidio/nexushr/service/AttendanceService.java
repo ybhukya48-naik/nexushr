@@ -340,6 +340,7 @@ public class AttendanceService {
         }
 
         applyDay(record, day);
+        record.setCheckoutReason("MANUAL");
         if (lunch) {
             record.setAttendanceStatus("LUNCH");
         }
@@ -657,7 +658,7 @@ public class AttendanceService {
 
         List<AttendanceRecord> records = attendanceRepository.findByAttendanceDate(date);
         restoreListed(records);
-        return records;
+        return includeCalendarStatuses(date, date, records);
     }
 
     public List<AttendanceRecord> listBetween(LocalDate from, LocalDate to) {
@@ -672,17 +673,120 @@ public class AttendanceService {
         }
         List<AttendanceRecord> records = attendanceRepository.findByAttendanceDateBetween(from, to);
         restoreListed(records);
-        return records;
+        return includeCalendarStatuses(from, to, records);
     }
 
+    private List<AttendanceRecord> includeCalendarStatuses(
+            LocalDate from,
+            LocalDate to,
+            List<AttendanceRecord> existingRecords) {
+
+        List<Employee> employees =
+                employeeRepository.findByActiveTrueAndLifecycleStatus(EmployeeLifecycleStatus.ACTIVE);
+
+        return includeCalendarStatuses(from, to, existingRecords, employees);
+    }
+
+    private List<AttendanceRecord> includeCalendarStatuses(
+            LocalDate from,
+            LocalDate to,
+            List<AttendanceRecord> existingRecords,
+            List<Employee> employees) {
+
+        Map<String, AttendanceRecord> recordsByEmployeeDate = new HashMap<>();
+
+        for (AttendanceRecord record : existingRecords) {
+            if (record.getEmployee() != null && record.getEmployee().getId() != null) {
+                String key = record.getEmployee().getId() + "|" + record.getAttendanceDate();
+                recordsByEmployeeDate.put(key, record);
+            }
+        }
+
+        LocalDate today = LocalDate.now(COMPANY_ZONE);
+        boolean todayDeadlinePassed =
+                !LocalTime.now(COMPANY_ZONE).isBefore(LocalTime.of(11, 0));
+
+        List<AttendanceRecord> result = new ArrayList<>(existingRecords);
+
+        for (Employee employee : employees) {
+            if (employee.getId() == null) {
+                continue;
+            }
+
+            String companyCode = employee.getCompany() == null
+                    ? null : employee.getCompany().getCode();
+
+            Set<LocalDate> companyHolidays = companyHolidayCalendar == null
+                    ? Set.of()
+                    : companyHolidayCalendar.dates(from, to, companyCode);
+
+            for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+                String key = employee.getId() + "|" + date;
+
+                if (recordsByEmployeeDate.containsKey(key)) {
+                    continue;
+                }
+
+                String status;
+
+                if (AttendanceRules.isPublicHoliday(date) || companyHolidays.contains(date)) {
+                    status = "HOLIDAY";
+                } else if (date.getDayOfWeek() == DayOfWeek.SUNDAY
+                        || (HoursPayPolicy.gorle(companyCode)
+                        && date.getDayOfWeek() == DayOfWeek.SATURDAY
+                        && date.getDayOfMonth() >= 8
+                        && date.getDayOfMonth() <= 14)) {
+                    status = "WEEK_OFF";
+                } else if (date.isBefore(today)
+                        || (date.equals(today) && todayDeadlinePassed)) {
+                    status = "LEAVE";
+                } else {
+                    continue;
+                }
+
+                AttendanceRecord generated = new AttendanceRecord();
+                generated.setEmployee(employee);
+                generated.setAttendanceDate(date);
+                generated.setAttendanceStatus(status);
+                generated.setWorkMinutes(0);
+                generated.setLateArrivalMinutes(0);
+                generated.setOvertimeMinutes(0);
+                generated.setClosedWorkMinutes(0);
+                generated.setBreakMinutes(0);
+
+                result.add(generated);
+                recordsByEmployeeDate.put(key, generated);
+            }
+        }
+
+        result.sort((a, b) -> {
+            int comparison = a.getAttendanceDate().compareTo(b.getAttendanceDate());
+            if (comparison != 0) {
+                return comparison;
+            }
+            return a.getEmployee().getId().compareTo(b.getEmployee().getId());
+        });
+
+        return result;
+    }
     public List<AttendanceRecord> listByEmployee(Long employeeId) {
 
-        getActiveEmployee(employeeId);
+        Employee employee = getActiveEmployee(employeeId);
 
         List<AttendanceRecord> records = attendanceRepository
                 .findByEmployee_IdOrderByAttendanceDateDesc(employeeId);
         restoreListed(records);
-        return records;
+
+        LocalDate today = LocalDate.now(COMPANY_ZONE);
+        LocalDate monthStart = today.withDayOfMonth(1);
+
+        List<AttendanceRecord> result = includeCalendarStatuses(
+                monthStart, today, records, List.of(employee));
+
+        result.sort((a, b) ->
+                b.getAttendanceDate().compareTo(a.getAttendanceDate()));
+
+        return result;
     }
 
     public AttendanceMetricsResponse getMetrics(LocalDate date) {

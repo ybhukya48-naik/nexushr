@@ -144,6 +144,7 @@ public class AttendancePolicyService {
         }
         closeAt(record, lastConfirmed,
                 "Automatic check-out at the last heartbeat after 30 minutes without a heartbeat.");
+        record.setCheckoutReason("AUTOMATIC_HEARTBEAT_EXPIRED");
         return true;
     }
 
@@ -210,6 +211,7 @@ public class AttendancePolicyService {
         }
 
         record.setLastActivityAt(at);
+        record.setCheckoutReason("AUTOMATIC_DESKTOP_IDLE");
         record.setSessionIdleMinutes(0);
 
         if (!Boolean.TRUE.equals(record.getYellowFlag())) {
@@ -238,7 +240,8 @@ public class AttendancePolicyService {
                 : deadline;
 
         closeAt(record, checkoutAt,
-                "Automatic check-out 9 hours after check-in. The attendance record is kept.");
+                "Automatic check-out at the earlier of 9 hours after check-in or 19:30. The attendance record is kept.");
+        record.setCheckoutReason("AUTOMATIC_SCHEDULED_LOGOUT");
     }
 
     private void closeAt(

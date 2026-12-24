@@ -403,6 +403,7 @@ export type AdminEmployeeRow = {
   attendanceStatus: string;
   checkInTime?: string | null;
   checkOutTime?: string | null;
+  checkoutReason?: string | null;
   siteVisitor?: boolean;
   blueFlag?: boolean;
   yellowFlag?: boolean;
@@ -547,6 +548,7 @@ export interface TeamAttendance {
   checkInTime: string | null;
   checkOutTime: string | null;
   onLunch: boolean;
+  checkoutReason?: string | null;
 }
 
 export function getTeamAttendanceToday() {

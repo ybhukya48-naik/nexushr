@@ -467,7 +467,7 @@ class AttendanceServiceTest {
     }
 
     @Test
-    void listByEmployee_returnsEmployeeAttendance() {
+    void listByEmployee_returnsSavedAttendanceAndCurrentMonthCalendarStatuses() {
 
         when(employeeRepository.findById(100L))
                 .thenReturn(Optional.of(employee));
@@ -479,8 +479,22 @@ class AttendanceServiceTest {
         List<AttendanceRecord> result =
                 attendanceService.listByEmployee(100L);
 
+        LocalDate today = LocalDate.now(AttendanceService.COMPANY_ZONE);
+        LocalDate monthStart = today.withDayOfMonth(1);
+
         assertThat(result)
-                .containsExactly(record);
+                .contains(record);
+
+        assertThat(result)
+                .anySatisfy(calendarRecord -> {
+                    assertThat(calendarRecord.getId()).isNull();
+                    assertThat(calendarRecord.getEmployee().getId())
+                            .isEqualTo(100L);
+                    assertThat(calendarRecord.getAttendanceDate())
+                            .isBetween(monthStart, today);
+                    assertThat(calendarRecord.getAttendanceStatus())
+                            .isIn("HOLIDAY", "WEEK_OFF", "LEAVE");
+                });
 
         verify(employeeRepository)
                 .findById(100L);

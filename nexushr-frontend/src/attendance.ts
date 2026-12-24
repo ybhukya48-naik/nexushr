@@ -1,10 +1,11 @@
-import { API_BASE, clearWebsiteSession, type EmployeeResponse } from "./api";
+﻿import { API_BASE, clearWebsiteSession, type EmployeeResponse } from "./api";
 export interface AttendanceRecord {
   id: number;
   employee: EmployeeResponse;
   attendanceDate: string;
   checkInTime?: string;
   checkOutTime?: string;
+  checkoutReason?: string | null;
   workMinutes: number;
   lateArrivalMinutes: number;
   overtimeMinutes: number;
@@ -28,6 +29,16 @@ export interface AttendanceRecord {
   siteApprovalStatus?: string | null;
 }
 
+
+export function checkoutReasonLabel(reason?: string | null): string {
+  switch (reason) {
+    case "MANUAL": return "Manual checkout";
+    case "AUTOMATIC_DESKTOP_IDLE": return "Automatic checkout — Desktop idle";
+    case "AUTOMATIC_HEARTBEAT_EXPIRED": return "Automatic checkout — Heartbeat expired";
+    case "AUTOMATIC_SCHEDULED_LOGOUT": return "Automatic checkout — Scheduled logout";
+    default: return reason || "—";
+  }
+}
 export interface AttendanceMetrics {
   date: string;
   totalEmployees: number;

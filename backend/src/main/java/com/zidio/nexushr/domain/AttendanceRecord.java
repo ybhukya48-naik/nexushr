@@ -47,6 +47,9 @@ public class AttendanceRecord {
     @Column(name = "check_out_time")
     private LocalDateTime checkOutTime;
 
+    @Column(name = "checkout_reason", length = 40)
+    private String checkoutReason;
+
     @Column(name = "work_minutes", nullable = false)
     private Integer workMinutes = 0;
 
@@ -163,6 +166,14 @@ public class AttendanceRecord {
 
     public void setCheckOutTime(LocalDateTime checkOutTime) {
         this.checkOutTime = checkOutTime;
+    }
+
+    public String getCheckoutReason() {
+        return checkoutReason;
+    }
+
+    public void setCheckoutReason(String checkoutReason) {
+        this.checkoutReason = checkoutReason;
     }
 
     public Integer getWorkMinutes() {

@@ -234,17 +234,23 @@ export default function Admin({ view = "settings" }: { view?: "users" | "setting
                   </td>
                   <td>{row.company || "-"}</td>
                   <td>{
-                    row.attendanceStatus === "NONE" || !row.attendanceStatus
-                      ? "No punch"
-                      : row.attendanceStatus === "OPEN"
-                        ? "Still in"
-                        : row.attendanceStatus === "LUNCH"
-                          ? "On lunch"
-                          : row.attendanceStatus === "IDLE"
-                            ? "Idle checkout"
-                            : row.attendanceStatus === "CLOSED"
-                              ? "Checked out"
-                              : row.attendanceStatus
+                    row.attendanceStatus === "LEAVE"
+                      ? "Leave"
+                      : row.attendanceStatus === "WEEK_OFF"
+                        ? "Week Off"
+                        : row.attendanceStatus === "HOLIDAY"
+                          ? "Holiday"
+                          : row.attendanceStatus === "NONE" || !row.attendanceStatus
+                            ? "No punch"
+                            : row.attendanceStatus === "OPEN"
+                              ? "Still in"
+                              : row.attendanceStatus === "LUNCH"
+                                ? "On lunch"
+                                : row.attendanceStatus === "IDLE"
+                                  ? "Idle checkout"
+                                  : row.attendanceStatus === "CLOSED"
+                                    ? "Checked out"
+                                    : row.attendanceStatus
                   }</td>
                   <td>{formatClock(row.checkInTime)}</td>
                   <td>{formatClock(row.checkOutTime)}</td>

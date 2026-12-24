@@ -279,13 +279,13 @@ public class AttendanceInactivityService {
             record.setClosedWorkMinutes(0);
             record.setBreakMinutes(0);
         }
-        record.setAttendanceStatus("INACTIVE");
+        record.setAttendanceStatus("LEAVE");
         attendanceRepository.save(record);
         String marker = today + " missing check-in";
         notify(
                 employee,
                 "Check-in missing",
-                marker + ". You did not check in, so this day is marked inactive.");
+                marker + ". You did not check in, so this day is marked as leave for attendance reporting.");
         notifyReportingManager(employee, marker, "did not check in");
     }
 
@@ -305,8 +305,8 @@ public class AttendanceInactivityService {
         notify(
                 employee,
                 "Automatic logout",
-                marker + ". Check-out was saved 30 minutes after the scheduled end of the working period. The attendance record is kept.");
-        notifyReportingManager(employee, marker, "was checked out automatically 30 minutes after the scheduled end of the working period", true);
+                marker + ". Check-out was saved at the earlier of 9 hours after check-in or 19:30. The attendance record is kept.");
+        notifyReportingManager(employee, marker, "was checked out automatically at the earlier of 9 hours after check-in or 19:30", true);
     }
 
     private void notifyReportingManager(Employee employee, String marker, String reason) {

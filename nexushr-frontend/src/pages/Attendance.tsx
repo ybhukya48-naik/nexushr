@@ -855,7 +855,7 @@ export default function Attendance() {
       {canPunch && isToday && (
         <div className="ux-clock">
           <div>
-            <span>{formatDate(date)} Â· General shift 9:30â€“6:30 Â· {onLunch ? "On lunch" : sessionOpen ? "Checked in" : canResume ? "Checked out" : "Not checked in"}</span>
+            <span>{formatDate(date)} · General shift 9:30–6:30 · {onLunch ? "On lunch" : sessionOpen ? "Checked in" : canResume ? "Checked out" : "Not checked in"}</span>
             <strong>
               {String(Math.floor((actionEmployeeRecord ? attendance.clockedWorkMinutes(actionEmployeeRecord, currentTime) : 0) / 60)).padStart(2, "0")}
               :
@@ -938,6 +938,10 @@ export default function Attendance() {
                   record ? workAndBreak(record).work : "",
                   record?.checkInTime
                     ? (record.lateArrivalMinutes > 0 ? formatAsHours(record.lateArrivalMinutes) : "On time")
+                    : record?.attendanceStatus === "LEAVE" ? "Leave"
+                    : record?.attendanceStatus === "WEEK_OFF" ? "Week Off"
+                    : record?.attendanceStatus === "HOLIDAY" ? "Holiday"
+                    : record?.attendanceStatus === "INACTIVE" ? "Inactive"
                     : "No check-in",
                 ].map((value) => `"${String(value).replaceAll("\"", "\"\"")}"`);
                 lines.push(cells.join(","));
@@ -1012,7 +1016,7 @@ export default function Attendance() {
         {record?.checkInTime ? (
           <span className="attendance-time">{formatTime(record.checkInTime)}</span>
         ) : (
-          "â€”"
+          "—"
         )}
       </td>
 
@@ -1022,7 +1026,7 @@ export default function Attendance() {
         ) : record?.checkInTime ? (
           <span className="attendance-time">Still in</span>
         ) : (
-          "â€”"
+          "—"
         )}
       </td>
 
@@ -1030,7 +1034,7 @@ export default function Attendance() {
         {record?.checkInTime ? (
           <span className="attendance-work-duration">{workAndBreak(record).work}</span>
         ) : (
-          "â€”"
+          "—"
         )}
       </td>
 
@@ -1052,7 +1056,13 @@ export default function Attendance() {
               : "On time"}
           </span>
         ) : (
-          <span className="attendance-value-normal">No check-in</span>
+          <span className="attendance-value-normal">
+            {record?.attendanceStatus === "LEAVE" ? "Leave"
+              : record?.attendanceStatus === "WEEK_OFF" ? "Week Off"
+              : record?.attendanceStatus === "HOLIDAY" ? "Holiday"
+              : record?.attendanceStatus === "INACTIVE" ? "Inactive"
+              : "No check-in"}
+          </span>
         )}
       </td>
 
@@ -1098,7 +1108,7 @@ export default function Attendance() {
         <div className="panel-header">
           <div>
             <p className="eyebrow">Last 30 days</p>
-            <h3>{historyPerson ? `${historyPerson.fullName} Â· last 30 days` : "Last 30 days"}</h3>
+            <h3>{historyPerson ? `${historyPerson.fullName} · last 30 days` : "Last 30 days"}</h3>
             {historyEmployeeId ? (
               <HoursTotals records={history} now={currentTime} />
             ) : (
@@ -1126,13 +1136,25 @@ export default function Attendance() {
                 return (
                 <tr key={date}>
                   <td>{formatDate(date)}</td>
-                  <td>{row ? formatTime(row.checkInTime) : "â€”"}</td>
-                  <td>{checkOut ? formatTime(checkOut) : row?.checkInTime ? "Still in" : "â€”"}</td>
-                  <td>{row?.checkInTime ? `${formatAsHours(attendance.dayCountedMinutes(row, currentTime))} Â· ${attendance.isLunchBreak(row, currentTime) ? "On lunch" : row?.attendanceStatus === "IDLE" ? "Idle checkout" : attendance.dayIsComplete(row, currentTime) ? "Complete" : "Still in"}` : "No check-in"}</td>
-                  <td>{row?.checkInTime ? formatAsHours(attendance.dayExtraMinutes(row, currentTime)) : "â€”"}</td>
+                  <td>{row ? formatTime(row.checkInTime) : "—"}</td>
+                  <td>{checkOut ? formatTime(checkOut) : row?.checkInTime ? "Still in" : "—"}</td>
+                  <td>{row?.checkInTime
+                    ? `${formatAsHours(attendance.dayCountedMinutes(row, currentTime))} · ${attendance.isLunchBreak(row, currentTime) ? "On lunch" : row?.attendanceStatus === "IDLE" ? "Idle checkout" : attendance.dayIsComplete(row, currentTime) ? "Complete" : "Still in"}`
+                    : row?.attendanceStatus === "LEAVE" ? "Leave"
+                    : row?.attendanceStatus === "WEEK_OFF" ? "Week Off"
+                    : row?.attendanceStatus === "HOLIDAY" ? "Holiday"
+                    : row?.attendanceStatus === "INACTIVE" ? "Inactive"
+                    : "No check-in"}</td>
+                  <td>{row?.checkInTime ? formatAsHours(attendance.dayExtraMinutes(row, currentTime)) : "—"}</td>
                   {!hideAttendanceFlags && (
                     <td>
                       {[
+                        row?.attendanceStatus === "LEAVE" ? "Leave" : "",
+
+                        row?.attendanceStatus === "WEEK_OFF" ? "Week Off" : "",
+
+                        row?.attendanceStatus === "HOLIDAY" ? "Holiday" : "",
+
                         row?.attendanceStatus === "LUNCH" ? "On lunch" : "",
                         row?.attendanceStatus === "IDLE" ? "Idle checkout" : "",
                         row?.lateWarning ? "Late" : "",
