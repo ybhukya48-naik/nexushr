@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   getWorkingHoursSettings,
   updateWorkingHoursSettings,
@@ -16,7 +16,7 @@ export default function WorkingHoursSettings({
   companyCode,
   role,
 }: Props) {
-  const canEdit = role === "HR" || role === "SUPER_ADMIN";
+  const canEdit = ["HR", "ADMIN", "SUPER_ADMIN"].includes(role);
 
   const [settings, setSettings] = useState<Settings | null>(null);
   const [shiftStart, setShiftStart] = useState("09:30");

@@ -1103,9 +1103,9 @@ export default function Dashboard() {
         <div className="hr-timer" aria-live="polite">
           <span>{idleOut ? "Checked out" : onLunch ? "Lunch timer" : finishedDay && dayFull ? "Extra hours" : finishedDay ? "Checked out" : "Work timer"}</span>
           <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
-          <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "1 hour is paid. Extra time stays a break." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
+          <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "Actual lunch is included in paid hours, up to 60 minutes. Daily paid hours are capped at 9 hours." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
         </div>
-        <p className="hr-empty">Today: {formatTimer(workSeconds)} · Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)} · Today extra: {formatTimer(Math.max(0, workSeconds - 8 * 3600))}</p>
+        <p className="hr-empty">Today: {formatTimer(workSeconds)} · Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)} · Today extra: {formatTimer(extraSeconds)}</p>
         <p className="hr-empty">This month: {formatTimer(selfMonthSeconds)} · Extra: {formatTimer(selfMonthExtraSeconds)} · History: {formatTimer(selfHistorySeconds)} across {selfHistory.length} days</p>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>

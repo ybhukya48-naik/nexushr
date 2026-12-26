@@ -999,7 +999,7 @@ export default function Employees() {
             <label>
               Annual CTC
               <input
-                min="0.01"
+                min="0"
                 step="0.01"
                 type="number"
                 value={form.annualCtc ?? ""}

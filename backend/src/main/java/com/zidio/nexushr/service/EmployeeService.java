@@ -53,7 +53,7 @@ public class EmployeeService {
 
     private void applyAnnualCtc(Employee employee, BigDecimal annualCtc) {
         if (annualCtc != null) {
-            if (annualCtc.signum() <= 0 || annualCtc.scale() > 2 || annualCtc.precision() - annualCtc.scale() > 17) {
+            if (annualCtc.signum() < 0 || annualCtc.scale() > 2 || annualCtc.precision() - annualCtc.scale() > 17) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.BAD_REQUEST,
                         "Annual CTC must be positive, with at most 17 integer digits and two decimal places");

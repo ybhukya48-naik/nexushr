@@ -8323,3 +8323,29 @@ textarea {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* Payroll Summary compact view */
+.payroll-annual-summary.is-compact {
+  max-width: 860px;
+}
+.payroll-annual-summary.is-compact .payroll-company-summary {
+  max-width: 100%;
+}
+.payroll-annual-summary.is-compact .employees-table th,
+.payroll-annual-summary.is-compact .employees-table td {
+  padding: 8px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.payroll-compact-toggle {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 9px;
+  background: #fff;
+  color: #344054;
+  font-weight: 600;
+  cursor: pointer;
+}
+.payroll-compact-toggle:hover {
+  background: #f8fafc;
+}

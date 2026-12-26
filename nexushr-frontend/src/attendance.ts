@@ -179,12 +179,20 @@ export function presenceMinutes(
 
 function paidLunchSeconds(record?: PresenceRecord, now = new Date()) {
   let seconds = Math.max(0, record?.breakMinutes ?? 0) * 60;
-  if (record?.attendanceStatus === "LUNCH" && record.checkOutTime) {
-    const lunchStart = new Date(record.checkOutTime).getTime();
+
+  const activeLunchStart = record?.manualLunch
+    ? record.lunchStartedAt
+    : record?.attendanceStatus === "LUNCH"
+      ? record.checkOutTime
+      : null;
+
+  if (activeLunchStart) {
+    const lunchStart = new Date(activeLunchStart).getTime();
     if (!Number.isNaN(lunchStart)) {
       seconds += Math.max(0, Math.floor((now.getTime() - lunchStart) / 1000));
     }
   }
+
   return Math.min(60 * 60, seconds);
 }
 
@@ -245,9 +253,6 @@ export function dayCountedSeconds(
   record?: Parameters<typeof presenceMinutes>[0],
   now = new Date(),
 ) {
-  if (record?.manualLunch) {
-    return Math.min(8 * 3600, presenceSeconds(record, now));
-  }
   return Math.min(
     DAY_PRESENCE_SECONDS,
     presenceSeconds(record, now) + paidLunchSeconds(record, now),
@@ -269,9 +274,6 @@ export function dayExtraSeconds(
   now = new Date(),
 ) {
   if (!record?.checkInTime) return 0;
-  if (record.manualLunch) {
-    return Math.max(0, presenceSeconds(record, now) - 8 * 3600);
-  }
   const paidSeconds = presenceSeconds(record, now) + paidLunchSeconds(record, now);
   return Math.max(0, paidSeconds - DAY_PRESENCE_SECONDS);
 }
@@ -733,3 +735,4 @@ export async function getLeaveBalance(employeeId: number) {
     `/leaves/balance/${employeeId}`,
   );
 }
+

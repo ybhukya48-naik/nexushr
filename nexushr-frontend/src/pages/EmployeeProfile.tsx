@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./EmployeeProfile.css";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -766,7 +766,7 @@ export default function EmployeeProfile() {
                 readOnly
               />
               {employee.annualCtc == null && employee.baseSalary > 0 && (
-                <small>Legacy monthly salary: â‚¹{employee.baseSalary.toLocaleString("en-IN")}</small>
+                <small>Legacy monthly salary: {"\u20B9"}{employee.baseSalary.toLocaleString("en-IN")}</small>
               )}
             </label>
             )}
@@ -878,7 +878,7 @@ export default function EmployeeProfile() {
           <h2>{profileTab === "leave" ? "Leave" : profileTab === "pay" ? "Pay" : profileTab === "documents" ? "Documents" : "Performance"}</h2>
           <p>
             {profileTab === "leave" && "Leave requests for this person are on the Leave page."}
-            {profileTab === "pay" && (canSeePay ? `Annual CTC ${employee.annualCtc == null ? "not set" : `â‚¹${employee.annualCtc.toLocaleString("en-IN")}`}. Payslips are on the Payroll page.` : "Your payslip is on My Pay. Salary details stay with HR.")}
+            {profileTab === "pay" && (canSeePay ? `Annual CTC ${employee.annualCtc == null ? "not set" : `\u20B9${employee.annualCtc.toLocaleString("en-IN")}`}. Payslips are on the Payroll page.` : "Your payslip is on My Pay. Salary details stay with HR.")}
             {profileTab === "documents" && "No documents are saved on this record yet."}
             {profileTab === "performance" && "Reviews and hours are on the Performance page."}
           </p>

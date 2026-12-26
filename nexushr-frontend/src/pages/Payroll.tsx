@@ -141,6 +141,7 @@ export default function Payroll() {
   const visibleRecords = isManagementRole ? companyRecords : records;
 
   const [summaryYear, setSummaryYear] = useState(String(new Date().getFullYear()));
+  const [summaryCompact, setSummaryCompact] = useState(false);
 
   const monthlyPayrollSummary = useMemo(() => {
     const companies = [
@@ -537,6 +538,15 @@ export default function Payroll() {
               : "Download a payslip, or email that payslip to the employee."}
           </p>
         </div>
+        {isManagementRole && (
+          <button
+            type="button"
+            className="payroll-compact-toggle"
+            onClick={() => navigate("/working-hours")}
+          >
+            Working Hours Settings
+          </button>
+        )}
       </div>
 
       {message && (
@@ -562,13 +572,14 @@ export default function Payroll() {
       )}
 
       {isManagementRole && (
-        <section className="employees-panel payroll-annual-summary">
+        <section className={`employees-panel payroll-annual-summary ${summaryCompact ? "is-compact" : ""}`}>
           <div className="panel-header">
             <div>
               <p className="page-eyebrow">ANNUAL OVERVIEW</p>
-              <h2>View All · Monthly Payroll Summary</h2>
+              <h2>Monthly Payroll Summary</h2>
               <p>Monthly employee count, gross salary and net salary by company.</p>
             </div>
+            <button type="button" className="payroll-compact-toggle" aria-pressed={summaryCompact} onClick={() => setSummaryCompact((value) => !value)}>{summaryCompact ? "Full View" : "Compact View"}</button>
             <label>
               Year
               <select value={summaryYear} onChange={(event) => setSummaryYear(event.target.value)}>
@@ -641,6 +652,13 @@ export default function Payroll() {
               CTC is the yearly amount. One month is that amount divided by 12, then split the same way for everyone: basic 61%, HRA 30%, conveyance 3.6%, medical 2.8%, other allowance 2.6%. Incentives are extra. Those earnings are then paid from the actual working hours.
             </p>
           </div>
+            <button
+              type="button"
+              className="payroll-compact-toggle"
+              onClick={() => navigate("/working-hours")}
+            >
+              Working Hours Settings
+            </button>
         </div>
 
           <div className="payroll-attendance-import">
@@ -837,7 +855,7 @@ export default function Payroll() {
               : autoComponents
                 ? (autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes) + autoComponents.paidLeaveMinutes
                 : 0;
-            const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : "â‚¹0.00");
+            const shown = (amount: number) => (monthAmount > 0 || amount > 0 ? money(amount) : money(0));
             return (
               <div className="pay-columns">
                 <section>
@@ -854,7 +872,7 @@ export default function Payroll() {
                   <small>
                     {autoFromAttendance
                       ? autoComponents && autoComponents.expectedWorkMinutes > 0
-                        ? `Hourly rate: ${money(monthAmount)} / ${hoursMinutes(autoComponents.expectedWorkMinutes)} expected = ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} per hour. Formula: ${hoursMinutes(eligibleMinutes)} Ã— ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} = ${money(monthAmount * eligibleMinutes / autoComponents.expectedWorkMinutes)} before deductions.`
+                        ? `Hourly rate: ${money(monthAmount)} / ${hoursMinutes(autoComponents.expectedWorkMinutes)} expected = ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} per hour. Formula: ${hoursMinutes(eligibleMinutes)} x ${money(monthAmount * 60 / autoComponents.expectedWorkMinutes)} = ${money(monthAmount * eligibleMinutes / autoComponents.expectedWorkMinutes)} before deductions.`
                         : "Waiting for this month's scheduled working hours to calculate the attendance-based amount."
                       : `Attendance-independent earnings: full monthly CTC of ${money(monthAmount)} before deductions.`}
                   </small>
@@ -1048,14 +1066,14 @@ export default function Payroll() {
                     {isManagementRole && (
                       <td>
                         {record.workedMinutes == null
-                          ? "â€”"
-                          : `${hoursMinutes(record.workedMinutes)} / ${record.expectedWorkMinutes == null ? "â€”" : hoursMinutes(record.expectedWorkMinutes)}`}
+                          ? "\u2014"
+                          : `${hoursMinutes(record.workedMinutes)} / ${record.expectedWorkMinutes == null ? "\u2014" : hoursMinutes(record.expectedWorkMinutes)}`}
                       </td>
                     )}
-                    {isManagementRole && <td>{record.overtimeMinutes == null ? "â€”" : `${hoursMinutes(record.overtimeMinutes)} (unpaid)`}</td>}
+                  {isManagementRole && <td>{record.overtimeMinutes == null ? "\u2014" : `${hoursMinutes(record.overtimeMinutes)} (unpaid)`}</td>}
 
                     <td>{money(record.grossSalary)}</td>
-                    {isManagementRole && <td>{record.ctc ? `${money(record.ctc)} / ${money(record.ctc / 12)}` : "â€”"}</td>}
+                  {isManagementRole && <td>{record.ctc ? `${money(record.ctc)} / ${money(record.ctc / 12)}` : "\u2014"}</td>}
 
                     {isManagementRole && <td>{money(record.pf)}</td>}
                     {isManagementRole && <td>{money(record.esi || 0)}</td>}
@@ -1161,7 +1179,7 @@ export default function Payroll() {
                 {payslip.employeeName} - {payslip.payMonth}
               </h2>
               <p>
-                {payslip.companyName || payslip.companyCode} Â· {payslip.employeeCode} Â· Status: {payslip.status}
+                {payslip.companyName || payslip.companyCode} | {payslip.employeeCode} | Status: {payslip.status}
               </p>
             </div>
 
@@ -1273,3 +1291,4 @@ export default function Payroll() {
     </section>
   );
 }
+

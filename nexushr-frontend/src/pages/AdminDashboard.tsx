@@ -317,7 +317,7 @@ export default function AdminDashboard() {
         <div className="hr-timer" aria-live="polite">
           <span>{selfIdleOut ? "Checked out" : selfOnLunch ? "Lunch timer" : finishedDay && dayFull ? "Extra hours" : finishedDay ? "Checked out" : "Work timer"}</span>
           <strong>{selfOnLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
-          <em>{selfIdleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : selfOnLunch ? "1 hour is paid. Extra time stays a break." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
+          <em>{selfIdleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : selfOnLunch ? "Actual lunch is included in paid hours, up to 60 minutes. Daily paid hours are capped at 9 hours." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
         </div>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>
@@ -369,7 +369,6 @@ export default function AdminDashboard() {
                         {[
                           person.designation || person.role,
                           person.role === "MANAGER" ? "Manager" : null,
-                          person.employeeCode,
                         ].filter(Boolean).join(" · ")}
                       </span>
                     </li>
@@ -398,8 +397,7 @@ export default function AdminDashboard() {
               <li key={person.id}>
                 <span>
                   <strong>{person.fullName}</strong>
-                  {person.employeeCode ? ` · ${person.employeeCode}` : ""}
-                  {` · ${statusLabel(person.attendanceStatus)}`}
+                            {` · ${statusLabel(person.attendanceStatus)}`}
                 </span>
                 <span>{punchLine(person)}</span>
               </li>
@@ -445,7 +443,6 @@ function Leader({ person, reports }: { person: AdminEmployeeRow; reports: AdminE
       <p className="admin-leader-meta">
         {person.designation || person.role}
         {person.department ? ` · ${person.department}` : ""}
-        {person.employeeCode ? ` · ${person.employeeCode}` : ""}
       </p>
       <p className="admin-leader-meta">{punchLine(person)}</p>
       <ul className="admin-leader-people">

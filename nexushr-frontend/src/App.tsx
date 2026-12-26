@@ -1,4 +1,4 @@
-﻿import { Component, Suspense, lazy, useEffect, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   BrowserRouter,
@@ -109,7 +109,7 @@ const adminNav: ReadonlyArray<readonly [string, string]> = [
   ["Roles & Permissions", "/admin/roles"],
   ["Reports & Analytics", "/ai"],
   ["Audit Logs", "/admin/audit"],
-  ["System Settings", "/admin"],
+  ["Settings", "/admin"],
   ["Working Hours", "/working-hours"],
 ];
 
@@ -1032,42 +1032,18 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                     ? <>Forgot <span className="login-title-rest">password</span></>
                     : creating
                       ? <>Create <span className="login-title-rest">your profile</span></>
-                      : kind === "employee"
-                        ? <>Employee <span className="login-title-rest">sign in</span></>
-                        : kind === "manager"
-                          ? <>Manager <span className="login-title-rest">sign in</span></>
-                          : kind === "admin"
-                            ? <>Admin <span className="login-title-rest">sign in</span></>
-                            : <>HR <span className="login-title-rest">sign in</span></>}
+                      : <>Sign in</>}
               </h2>
 
               <p>
                 {passwordHelp === "change"
-                  ? "cyond uses the @cyond.com email. Gorle Group uses the employee code. Enter the password you use now, then choose a new one."
+                  ? "Enter your current password and choose a new one."
                   : passwordHelp === "forgot"
-                  ? "cyond enters the @cyond.com email. Gorle Group enters the employee code. The new password is sent to the account email."
-                  : creating
-                  ? "Use the company email already on the staff list. Example for cyond: yakub@cyond.com. Personal Gmail will not match after the staff list was replaced."
-                  : kind === "employee"
-                  ? "Open Employee login for staff. Cyond uses @cyond.com. Gorle uses the employee code."
-                  : kind === "manager"
-                  ? "Open Manager login for team leaders. Cyond uses @cyond.com. Gorle uses the employee code."
-                  : kind === "admin"
-                  ? "Open Admin login for the admin panel. Use Entity for Gorle or CYOND."
-                  : "Open HR login for HR. Use Entity to switch Gorle Group and CYOND."}
+                    ? "Enter your registered email or employee code to recover your password."
+                    : creating
+                      ? "Create your profile using your registered account details."
+                      : "Sign in to continue to your workspace."}
               </p>
-
-              {!passwordHelp && !creating && (
-                <p className="login-example">
-                  {kind === "employee"
-                    ? "Example: yakub@cyond.com"
-                    : kind === "admin"
-                      ? "Example: 310310"
-                      : kind === "manager"
-                        ? "Example: manager @cyond.com email or Gorle employee code"
-                        : "Example: hr@gorlegroup.com"}
-                </p>
-              )}
 
             </div>
 
@@ -1113,33 +1089,13 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
               )}
 
               <label>
-                <span>{
-                  creating
-                    ? "cyond @cyond.com email or Gorle employee code"
-                    : passwordHelp === "forgot"
-                      ? "cyond @cyond.com email or Gorle employee code"
-                      : kind === "admin"
-                        ? "Admin employee code"
-                        : kind === "hr"
-                          ? "HR email"
-                          : kind === "employee"
-                            ? "Employee @cyond.com email or Gorle code"
-                            : "Email or employee code"
-                }</span>
+                <span>{creating ? "Registered email or employee code" : "Email or employee code"}</span>
                 <div className="login-input-wrap">
                   <input
                     type={passwordHelp === "forgot" ? "email" : "text"}
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
-                    placeholder={
-                      kind === "admin"
-                        ? "310310"
-                        : kind === "hr"
-                          ? "hr@gorlegroup.com"
-                          : kind === "employee"
-                            ? "yakub@cyond.com"
-                            : "name@cyond.com or Gorle code"
-                    }
+                    placeholder="Email or employee code"
                     autoComplete="username"
                     required
                   />
@@ -1218,24 +1174,6 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                 </>
               )}
 
-              {creating ? (
-                <p className="login-notice">
-                  Existing cyond staff: use your @cyond.com email from the list, example yakub@cyond.com, then set your password. Do not use personal Gmail. Gorle: use the employee code.
-                </p>
-              ) : kind === "employee" ? (
-                <p className="login-notice">
-                  Example: yakub@cyond.com. cyond uses the @cyond.com email on the staff list. Gorle uses the employee code. If your password is not set yet, create your profile with that same company email.
-                </p>
-              ) : kind === "admin" ? (
-                <p className="login-notice">
-                  Example: employee code 310310. Use Entity for the Gorle admin panel or the CYOND admin panel.
-                </p>
-              ) : kind === "hr" ? (
-                <p className="login-notice">
-                  Example: hr@gorlegroup.com. Use Entity to switch Gorle Group and CYOND. Yakub HR: ybhukya@gmail.com.
-                </p>
-              ) : null}
-
             </div>
 
             {/* LOGIN BUTTON */}
@@ -1249,7 +1187,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
 
               {!loading && (
                 <span className="login-submit-arrow" aria-hidden="true">
-                  â†’
+                  →
                 </span>
               )}
 
@@ -1276,31 +1214,6 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
                 </button>
               </div>
             )}
-
-
-            <div className="login-doors login-doors-four">
-              <button className={kind === "hr" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/login")}>
-                HR
-              </button>
-              <button className={kind === "employee" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/employee-login")}>
-                Employee
-              </button>
-              <button className={kind === "manager" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/manager-login")}>
-                Manager
-              </button>
-              <button className={kind === "admin" ? "login-door active" : "login-door"} type="button" onClick={() => navigate("/admin-login")}>
-                Admin
-              </button>
-            </div>
-            <p className="login-door-hint">
-              {kind === "hr"
-                ? "HR example: hr@gorlegroup.com"
-                : kind === "employee"
-                  ? "Employee example: yakub@cyond.com"
-                  : kind === "admin"
-                    ? "Admin example: 310310"
-                    : "Pick the door that matches your role."}
-            </p>
 
 
           </form>
@@ -1723,7 +1636,7 @@ function EmployeeDashboard() {
           : onLunch
             ? lunchSeconds > 3600
               ? "Past 1 paid hour. Extra time stays a break."
-              : "1 hour is paid. It can be any hour."
+              : "Actual lunch is included in paid hours, up to 60 minutes."
             : showingExtra
               ? finishedDay
                 ? "Working hours are complete. Extra time is not counted in the day."
@@ -1761,7 +1674,7 @@ function EmployeeDashboard() {
                 <article>
                   <span>History total working hours</span>
                   <strong>{formatHoursSeconds(historySeconds)}</strong>
-                  <em>Every recorded day, up to 8 working hours.</em>
+                  <em>Every recorded day; paid hours include actual lunch, capped at 9 hours per day.</em>
                 </article>
                 <article className="hours-extra">
                   <span>Extra working hours</span>

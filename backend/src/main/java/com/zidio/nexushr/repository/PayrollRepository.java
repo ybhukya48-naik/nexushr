@@ -1,4 +1,4 @@
-package com.zidio.nexushr.repository;
+﻿package com.zidio.nexushr.repository;
 
 import com.zidio.nexushr.domain.PayrollRecord;
 import com.zidio.nexushr.domain.PayrollStatus;
@@ -28,6 +28,12 @@ public interface PayrollRepository extends JpaRepository<PayrollRecord, Long> {
 
     @EntityGraph(attributePaths = {"employee", "employee.company"})
     List<PayrollRecord> findByEmployee_IdOrderByPayMonthDesc(Long employeeId);
+
+    @EntityGraph(attributePaths = {"employee", "employee.company"})
+    List<PayrollRecord> findByEmployee_IdAndStatus(
+            Long employeeId,
+            PayrollStatus status
+    );
 
     long countByStatus(PayrollStatus status);
 }

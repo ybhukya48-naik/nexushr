@@ -111,13 +111,8 @@ export default function ManagerDashboard() {
   const extraSeconds = dayExtraSeconds(myRecord, clockNow);
   const lunchStarted = onLunch ? new Date(String(myRecord?.checkOutTime)).getTime() : 0;
   const lunchSeconds = lunchStarted ? Math.max(0, Math.floor((clockNow.getTime() - lunchStarted) / 1000)) : 0;
-  const workSeconds = (() => {
-    if (!myRecord?.checkInTime) return 0;
-    const start = new Date(myRecord.checkInTime).getTime();
-    const end = myRecord.checkOutTime ? new Date(myRecord.checkOutTime).getTime() : clockNow.getTime();
-    const breakMs = (myRecord.breakMinutes ?? 0) * 60_000;
-    return Math.max(0, Math.floor((end - start - breakMs) / 1000));
-  })();
+  const workSeconds =
+    dayCountedSeconds(myRecord, clockNow) + dayExtraSeconds(myRecord, clockNow);
 
   async function punchSelf(kind: "out" | "in") {
     if (!me) return;
@@ -238,7 +233,7 @@ export default function ManagerDashboard() {
         <div className="hr-timer" aria-live="polite">
           <span>{idleOut ? "Checked out" : onLunch ? "Lunch timer" : finishedDay && dayFull ? "Extra hours" : finishedDay ? "Checked out" : "Work timer"}</span>
           <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
-          <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "1 hour is paid. Extra time stays a break." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
+          <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "Actual lunch is included in paid hours, up to 60 minutes. Daily paid hours are capped at 9 hours." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
         </div>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>

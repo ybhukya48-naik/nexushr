@@ -1,4 +1,4 @@
-﻿import { isCompanyMatch } from "../utils/company";
+import { isCompanyMatch } from "../utils/company";
 import { getWorkspaceCompany } from "../utils/workspace";
 import { useEffect, useState } from "react";
 import {
@@ -32,17 +32,17 @@ export function HoursTotals({ records, now }: { records: attendance.AttendanceRe
       <article>
         <span>Today working hours</span>
         <strong>{attendance.formatHoursSeconds(attendance.dayCountedSeconds(todayRow, now))}</strong>
-        <em>Up to 8 working hours; flexible lunch is separate. Legacy records may use a 9-hour rule.</em>
+        <em>Active work plus actual lunch (up to 60 minutes), capped at 9 paid hours per day.</em>
       </article>
       <article>
         <span>Month working hours</span>
         <strong>{attendance.formatHoursSeconds(monthSeconds)}</strong>
-        <em>1st through today; up to 8 working hours per manual-lunch day</em>
+        <em>1st through today; actual lunch is included, with a 9-hour daily cap.</em>
       </article>
       <article>
         <span>History total working hours</span>
         <strong>{attendance.formatHoursSeconds(historySeconds)}</strong>
-        <em>Every recorded day; legacy records may use a 9-hour rule</em>
+        <em>Every recorded day; actual lunch is included, with a 9-hour daily cap.</em>
       </article>
       <article className="hours-extra">
         <span>Extra working hours</span>
