@@ -242,7 +242,7 @@ public class PayrollService {
         payrollRecord.setActualHours(BigDecimal.valueOf(hours.workedMinutes())
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
         payrollRecord.setWorkingDays(hours.presentDays());
-        int dailyRequiredMinutes = dailyRequiredMinutes(employee.getCompany() == null ? null : employee.getCompany().getCode());
+        int dailyRequiredMinutes = dailyRequiredMinutes(employee);
         payrollRecord.setCasualLeave(BigDecimal.valueOf(hours.approvedCasualLeaveMinutes())
                 .divide(BigDecimal.valueOf(dailyRequiredMinutes), 2, RoundingMode.HALF_UP));
         payrollRecord.setRequiredHours(BigDecimal.valueOf(dailyRequiredMinutes)
@@ -553,6 +553,24 @@ public class PayrollService {
     }
 
 
+    private int dailyRequiredMinutes(com.zidio.nexushr.domain.Employee employee) {
+        String companyCode = employee == null || employee.getCompany() == null
+                ? null : employee.getCompany().getCode();
+
+        int fallback = dailyRequiredMinutes(companyCode);
+
+        if (workingHoursSettingsService == null || employee == null) {
+            return fallback;
+        }
+
+        try {
+            int configured = workingHoursSettingsService
+                    .effectiveDailyRequiredMinutes(employee);
+            return configured > 0 ? configured : fallback;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return fallback;
+        }
+    }
     private int dailyRequiredMinutes(String companyCode) {
         int fallback = standardDailyMinutes > 0 ? standardDailyMinutes : 540;
         if (workingHoursSettingsService == null || companyCode == null || companyCode.isBlank()) {
@@ -595,7 +613,7 @@ public class PayrollService {
                 endDate,
                 gorle,
                 holidays) / HoursPayPolicy.DAY_MINUTES;
-        int dailyMinutes = dailyRequiredMinutes(companyCode);
+        int dailyMinutes = dailyRequiredMinutes(employee);
         int expectedWorkMinutes = businessDays * dailyMinutes;
 
         List<AttendanceRecord> records = attendanceRepository

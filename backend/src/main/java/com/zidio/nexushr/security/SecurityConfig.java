@@ -544,10 +544,27 @@ public class SecurityConfig {
                 .hasAnyRole("HR", "ADMIN", "SUPER_ADMIN")
 
                 .requestMatchers(HttpMethod.PUT, "/api/v1/working-hours-settings/**")
-                .hasAnyRole("HR", "SUPER_ADMIN")
+                .hasRole("HR")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/working-hours-settings/employee/**")
+                .hasRole("HR")
 
                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/holidays")
                 .authenticated()
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/admin/holidays")
+                .hasRole("HR")
+
+                .requestMatchers(
+                        HttpMethod.PUT,
+                        "/api/v1/admin/holidays/**")
+                .hasRole("HR")
+
+                .requestMatchers(
+                        HttpMethod.DELETE,
+                        "/api/v1/admin/holidays/**")
+                .hasRole("HR")
 
                 .requestMatchers("/api/v1/admin/**")
                 .hasRole("ADMIN")

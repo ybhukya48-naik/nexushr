@@ -5,6 +5,9 @@ import {
   getCurrentEmployee,
   getEmployees,
   getHolidays,
+  addHoliday,
+  updateHoliday,
+  deleteHoliday,
   type CompanyHoliday,
   type EmployeeResponse,
 } from "../api";
@@ -40,10 +43,15 @@ export default function Leave() {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"mine" | "calendar" | "approvals" | "holidays" | "policy">("mine");
   const [holidays, setHolidays] = useState<CompanyHoliday[]>([]);
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayName, setHolidayName] = useState("");
+  const [editingHolidayId, setEditingHolidayId] = useState<number | null>(null);
+  const [holidaySaving, setHolidaySaving] = useState(false);
 
   const role = localStorage.getItem("nexushr_role") || "HR";
 
   const isEmployee = role === "EMPLOYEE" || role === "MANAGER";
+  const canManageHolidays = role === "HR";
   const companyEmployees = useMemo(
     () =>
       employees.filter(
@@ -93,8 +101,6 @@ export default function Leave() {
     try {
       const leaveData = await getLeaves(role === "MANAGER");
       setLeaves(leaveData);
-      setHolidays(await getHolidays().catch(() => []));
-
       if (isEmployee) {
         const me = await getCurrentEmployee();
 
@@ -119,6 +125,107 @@ export default function Leave() {
   useEffect(() => {
     void load();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const companyCode =
+      selectedCompany === "All Companies" ? undefined : selectedCompany;
+
+    getHolidays(companyCode)
+      .then((data) => {
+        if (active) setHolidays(data);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Unable to load holidays.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedCompany]);
+
+  function resetHolidayForm() {
+    setEditingHolidayId(null);
+    setHolidayDate("");
+    setHolidayName("");
+  }
+
+  async function saveHoliday(event: React.FormEvent) {
+    event.preventDefault();
+
+    if (!holidayDate || !holidayName.trim()) {
+      setError("Enter the holiday date and name.");
+      return;
+    }
+
+    if (
+      selectedCompany === "All Companies" ||
+      !selectedCompany.trim()
+    ) {
+      setError("Select CYOND or Gorle before saving a holiday.");
+      return;
+    }
+
+    setHolidaySaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      if (editingHolidayId !== null) {
+        await updateHoliday(
+          editingHolidayId,
+          holidayDate,
+          holidayName.trim(),
+          selectedCompany,
+        );
+        setMessage("Holiday updated successfully.");
+      } else {
+        await addHoliday(
+          holidayDate,
+          holidayName.trim(),
+          selectedCompany,
+        );
+        setMessage("Holiday added successfully.");
+      }
+
+      resetHolidayForm();
+      setHolidays(await getHolidays(selectedCompany));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save holiday.");
+    } finally {
+      setHolidaySaving(false);
+    }
+  }
+
+  function startHolidayEdit(holiday: CompanyHoliday) {
+    setEditingHolidayId(holiday.id);
+    setHolidayDate(holiday.holidayDate);
+    setHolidayName(holiday.name);
+    setError("");
+    setMessage("");
+  }
+
+  async function removeHoliday(holiday: CompanyHoliday) {
+    if (!window.confirm(`Delete holiday "${holiday.name}"?`)) return;
+
+    setError("");
+    setMessage("");
+
+    try {
+      await deleteHoliday(holiday.id);
+      setHolidays(await getHolidays(selectedCompany));
+      setMessage("Holiday deleted successfully.");
+
+      if (editingHolidayId === holiday.id) {
+        resetHolidayForm();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete holiday.");
+    }
+  }
 
   function selectEmployee(id: string) {
     setSelectedEmployee(id);
@@ -349,6 +456,51 @@ export default function Leave() {
             <h3>Holidays</h3>
             <p>Company holidays. These days are not counted as leave.</p>
           </div>
+
+          {canManageHolidays && (
+            <form onSubmit={saveHoliday} className="form-grid">
+              <h4>{editingHolidayId !== null ? "Edit holiday" : "Add company holiday"}</h4>
+
+              <label>
+                Holiday date
+                <input
+                  type="date"
+                  value={holidayDate}
+                  onChange={(event) => setHolidayDate(event.target.value)}
+                  required
+                />
+              </label>
+
+              <label>
+                Holiday name
+                <input
+                  type="text"
+                  value={holidayName}
+                  onChange={(event) => setHolidayName(event.target.value)}
+                  maxLength={120}
+                  placeholder="e.g. Republic Day"
+                  required
+                />
+              </label>
+
+              <div className="form-actions">
+                <button type="submit" disabled={holidaySaving}>
+                  {holidaySaving
+                    ? "Saving..."
+                    : editingHolidayId !== null
+                      ? "Update holiday"
+                      : "Add holiday"}
+                </button>
+
+                {editingHolidayId !== null && (
+                  <button type="button" onClick={resetHolidayForm}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+
           {visibleHolidays.length === 0 ? (
             <p>No holidays are saved for this company yet.</p>
           ) : (
@@ -358,17 +510,32 @@ export default function Leave() {
                 .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate))
                 .map((holiday) => (
                   <li key={holiday.id}>
-                    {new Date(`${holiday.holidayDate}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                    {new Date(`${holiday.holidayDate}T00:00:00`).toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
                     {" · "}
                     {holiday.name}
+
+                    {canManageHolidays && (
+                      <>
+                        {" "}
+                        <button type="button" onClick={() => startHolidayEdit(holiday)}>
+                          Edit
+                        </button>
+                        {" "}
+                        <button type="button" onClick={() => void removeHoliday(holiday)}>
+                          Delete
+                        </button>
+                      </>
+                    )}
                   </li>
                 ))}
             </ul>
           )}
         </section>
-      )}
-
-      {tab === "policy" && (
+      )}      {tab === "policy" && (
         <section className="panel">
           <h3>Leave policy</h3>
           <p>Up to one approved casual leave day per month is paid. Two half-days count as one day. Earned leave is not paid in payroll; Sundays and listed holidays are excluded from scheduled hours.</p>

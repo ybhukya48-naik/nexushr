@@ -47,6 +47,8 @@ import {
   type AttendanceAuditEntry,
   type LeaveRequest,
   dayCountedSeconds,
+  clockedWorkMinutes,
+  lunchCountedMinutes,
   dayExtraSeconds,
   dayIsComplete,
   formatHoursSeconds,
@@ -1560,6 +1562,8 @@ function EmployeeDashboard() {
           return date >= `${month}-01` && date <= today;
         });
         const todaySeconds = dayCountedSeconds(todayRecord, clockNow);
+        const todayLunchMinutes = lunchCountedMinutes(todayRecord, clockNow);
+        const todayWorkMinutes = Math.min(clockedWorkMinutes(todayRecord, clockNow), Math.max(0, 540 - todayLunchMinutes));
         const todayExtra = dayExtraSeconds(todayRecord, clockNow);
         const doneSeconds = monthRows
           .filter((row) => dayIsComplete(row, clockNow))
@@ -1664,6 +1668,7 @@ function EmployeeDashboard() {
                 <article>
                   <span>Today working hours</span>
                   <strong>{formatHoursSeconds(todaySeconds)}</strong>
+                  <em>{formatHoursSeconds(todayWorkMinutes * 60)} working + {formatHoursSeconds(todayLunchMinutes * 60)} lunch = {formatHoursSeconds(todaySeconds)} paid total.</em>
                   <em>{todayState}</em>
                 </article>
                 <article>

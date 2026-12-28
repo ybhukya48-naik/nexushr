@@ -1,4 +1,4 @@
-﻿package com.zidio.nexushr.repository;
+package com.zidio.nexushr.repository;
 
 import com.zidio.nexushr.domain.PayrollRecord;
 import com.zidio.nexushr.domain.PayrollStatus;

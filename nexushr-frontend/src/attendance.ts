@@ -1,4 +1,4 @@
-﻿import { API_BASE, clearWebsiteSession, type EmployeeResponse } from "./api";
+import { API_BASE, clearWebsiteSession, type EmployeeResponse } from "./api";
 export interface AttendanceRecord {
   id: number;
   employee: EmployeeResponse;
@@ -12,6 +12,7 @@ export interface AttendanceRecord {
   sessionStartedAt?: string | null;
   closedWorkMinutes?: number;
   breakMinutes?: number;
+  lunchMinutes?: number;
   manualLunch?: boolean;
   lunchStartedAt?: string | null;
   lastActivityAt?: string | null;
@@ -139,7 +140,7 @@ export function shownCheckOut(
 
 export const DAY_PRESENCE_MINUTES = 9 * 60;
 
-type PresenceRecord = (Pick<AttendanceRecord, "checkInTime" | "checkOutTime" | "breakMinutes" | "workMinutes" | "sessionStartedAt" | "attendanceStatus"> & {
+type PresenceRecord = (Pick<AttendanceRecord, "checkInTime" | "checkOutTime" | "breakMinutes" | "lunchMinutes" | "workMinutes" | "sessionStartedAt" | "attendanceStatus"> & {
   attendanceDate?: string;
   manualLunch?: boolean;
   lunchStartedAt?: string | null;
@@ -178,7 +179,12 @@ export function presenceMinutes(
 }
 
 function paidLunchSeconds(record?: PresenceRecord, now = new Date()) {
-  let seconds = Math.max(0, record?.breakMinutes ?? 0) * 60;
+  let seconds = Math.max(
+    0,
+    record?.manualLunch
+      ? record.lunchMinutes ?? 0
+      : record?.breakMinutes ?? 0,
+  ) * 60;
 
   const activeLunchStart = record?.manualLunch
     ? record.lunchStartedAt
@@ -194,6 +200,13 @@ function paidLunchSeconds(record?: PresenceRecord, now = new Date()) {
   }
 
   return Math.min(60 * 60, seconds);
+}
+
+export function lunchCountedMinutes(
+  record?: PresenceRecord,
+  now = new Date(),
+) {
+  return Math.floor(paidLunchSeconds(record, now) / 60);
 }
 
 export function dayCountedMinutes(
@@ -306,39 +319,7 @@ export function clockedWorkMinutes(
   record?: PresenceRecord,
   now = new Date(),
 ) {
-  if (record?.manualLunch) return Math.floor(presenceSeconds(record, now) / 60);
-  if (!record?.checkInTime) {
-    return Math.max(0, record?.workMinutes ?? 0);
-  }
-  const start = new Date(record.checkInTime);
-  if (Number.isNaN(start.getTime())) {
-    return Math.max(0, record.workMinutes ?? 0);
-  }
-  const deadline = logoutDeadlineMs(record);
-  const pastLogout = forgotCheckout(record, now);
-  const end = record.checkOutTime
-    ? new Date(record.checkOutTime)
-    : pastLogout && deadline != null
-      ? new Date(deadline)
-      : now;
-  if (Number.isNaN(end.getTime())) {
-    return Math.max(0, record.workMinutes ?? 0);
-  }
-  const breakMinutes = Math.max(0, record.breakMinutes ?? 0);
-  const checkedIn = Math.max(
-    0,
-    Math.floor((end.getTime() - start.getTime()) / 60000) - breakMinutes,
-  );
-  let paidLunch = Math.min(60, breakMinutes);
-  if (record.attendanceStatus === "LUNCH" && record.checkOutTime) {
-    const lunchStart = new Date(record.checkOutTime).getTime();
-    if (!Number.isNaN(lunchStart)) {
-      paidLunch = Math.min(60, paidLunch + Math.max(
-        0, Math.floor((now.getTime() - lunchStart) / 60000)
-      ));
-    }
-  }
-  return Math.min(540, checkedIn + paidLunch);
+  return Math.floor(presenceSeconds(record, now) / 60);
 }
 
 const DASHBOARD_SNAPSHOT = "nexushr_dashboard_snapshot";

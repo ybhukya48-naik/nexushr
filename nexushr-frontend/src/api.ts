@@ -467,14 +467,29 @@ export type CompanyHoliday = {
   companyCode?: string | null;
 };
 
-export function getHolidays() {
-  return request<CompanyHoliday[]>("/admin/holidays");
+export function getHolidays(companyCode?: string) {
+  const params = companyCode
+    ? `?${new URLSearchParams({ companyCode }).toString()}`
+    : "";
+  return request<CompanyHoliday[]>(`/admin/holidays${params}`);
 }
 
 export function addHoliday(date: string, name: string, companyCode?: string) {
   return request<CompanyHoliday>("/admin/holidays", {
     method: "POST",
     body: JSON.stringify({ date, name, companyCode: companyCode || null }),
+  });
+}
+
+export function updateHoliday(
+  id: number,
+  date: string,
+  name: string,
+  companyCode: string,
+) {
+  return request<CompanyHoliday>(`/admin/holidays/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ date, name, companyCode }),
   });
 }
 
@@ -1403,5 +1418,45 @@ export function updateWorkingHoursSettings(
       method: "PUT",
       body: JSON.stringify(settings),
     },
+  );
+}
+
+export interface EmployeeWorkingHoursSettings {
+  employeeId: number;
+  employeeCode: string;
+  employeeName: string;
+  companyCode: string;
+  shiftStart: string;
+  arrivalBufferEnd: string;
+  dailyRequiredMinutes: number;
+  flexibleLunch: boolean;
+  employeeOverride: boolean;
+}
+
+export function getEmployeeWorkingHoursSettings(employeeId: number) {
+  return request<EmployeeWorkingHoursSettings>(
+    `/working-hours-settings/employee/${employeeId}`,
+  );
+}
+
+export function updateEmployeeWorkingHoursSettings(
+  employeeId: number,
+  settings: Omit<EmployeeWorkingHoursSettings,
+    "employeeId" | "employeeCode" | "employeeName" |
+    "companyCode" | "employeeOverride">,
+) {
+  return request<EmployeeWorkingHoursSettings>(
+    `/working-hours-settings/employee/${employeeId}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    },
+  );
+}
+
+export function deleteEmployeeWorkingHoursSettings(employeeId: number) {
+  return request<void>(
+    `/working-hours-settings/employee/${employeeId}`,
+    { method: "DELETE" },
   );
 }

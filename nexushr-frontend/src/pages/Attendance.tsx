@@ -532,72 +532,16 @@ export default function Attendance() {
     return `${hours}h ${minutes}m`;
   }
 
-  function elapsedSeconds(record?: attendance.AttendanceRecord) {
-    if (!record?.checkInTime) {
-      return null;
-    }
-
-    const start = new Date(record.checkInTime);
-    if (Number.isNaN(start.getTime())) {
-      return null;
-    }
-
-    const end = record.checkOutTime
-      ? new Date(record.checkOutTime)
-      : currentTime;
-    if (Number.isNaN(end.getTime())) {
-      return null;
-    }
-
-    return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000));
-  }
-
   function workAndBreak(record?: attendance.AttendanceRecord) {
     if (!record?.checkInTime) {
       return { work: "-", breakTime: "-" };
     }
 
-    if (record.manualLunch) {
-      const currentBreak = record.lunchStartedAt
-        ? Math.max(0, Math.floor((currentTime.getTime() - new Date(record.lunchStartedAt).getTime()) / 60000))
-        : 0;
-      return {
-        work: formatAsHours(attendance.clockedWorkMinutes(record, currentTime)),
-        breakTime: formatAsHours((record.breakMinutes ?? 0) + currentBreak),
-      };
-    }
-    const closedSeconds = Math.max(0, record.closedWorkMinutes ?? 0) * 60;
-    const breakSeconds = Math.max(0, record.breakMinutes ?? 0) * 60;
-    const lunchSeconds = 60 * 60;
-    const open = Boolean(record.checkInTime) && !record.checkOutTime;
-    const payable = (activeSeconds: number) =>
-      activeSeconds + Math.min(lunchSeconds, breakSeconds);
-
-    if (open) {
-      const start = new Date(record.checkInTime);
-      const sinceCheckIn = Number.isNaN(start.getTime())
-        ? 0
-        : Math.max(0, Math.floor((currentTime.getTime() - start.getTime()) / 1000));
-      return {
-        work: formatAsHours(Math.floor(Math.max(0, sinceCheckIn - breakSeconds) / 60)),
-        breakTime: formatAsHours(Math.floor(breakSeconds / 60)),
-      };
-    }
-
-    if ((record.closedWorkMinutes ?? 0) > 0 || (record.breakMinutes ?? 0) > 0) {
-      return {
-        work: formatAsHours(Math.floor(payable(closedSeconds) / 60)),
-        breakTime: formatAsHours(Math.floor(breakSeconds / 60)),
-      };
-    }
-
-    const elapsed = elapsedSeconds(record);
     return {
-      work: elapsed == null ? "-" : formatAsHours(Math.floor(payable(elapsed) / 60)),
-      breakTime: formatAsHours(0),
+      work: formatAsHours(attendance.clockedWorkMinutes(record, currentTime)),
+      breakTime: formatAsHours(attendance.lunchCountedMinutes(record, currentTime)),
     };
   }
-
   return (
     <>
       <div className="page-heading attendance-heading">
@@ -975,7 +919,7 @@ export default function Attendance() {
                 <th>Check in</th>
                 <th>Check out</th>
                 <th>Work Hours</th>
-                <th>Break</th>
+                <th>Lunch Hours</th>
                 <th>Late</th>
                 <th>Overtime</th>
               </tr>

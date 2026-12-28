@@ -473,7 +473,7 @@ public class ExcelPayrollService {
         BigDecimal pt = automaticDeductions.pt();
 
         payroll.setWorkingDays(sheet.workingDays());
-        int dailyMinutes = dailyRequiredMinutes(payroll.getEmployee() == null || payroll.getEmployee().getCompany() == null ? null : payroll.getEmployee().getCompany().getCode());
+        int dailyMinutes = dailyRequiredMinutes(payroll.getEmployee());
         payroll.setRequiredHours(BigDecimal.valueOf(dailyMinutes)
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
         payroll.setActualHours(ZERO);
@@ -549,6 +549,24 @@ public class ExcelPayrollService {
     }
 
 
+    private int dailyRequiredMinutes(com.zidio.nexushr.domain.Employee employee) {
+        String companyCode = employee == null || employee.getCompany() == null
+                ? null : employee.getCompany().getCode();
+
+        int fallback = dailyRequiredMinutes(companyCode);
+
+        if (workingHoursSettingsService == null || employee == null) {
+            return fallback;
+        }
+
+        try {
+            int configured = workingHoursSettingsService
+                    .effectiveDailyRequiredMinutes(employee);
+            return configured > 0 ? configured : fallback;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return fallback;
+        }
+    }
     private int dailyRequiredMinutes(String companyCode) {
         int fallback = 540;
         if (workingHoursSettingsService == null || companyCode == null || companyCode.isBlank()) {

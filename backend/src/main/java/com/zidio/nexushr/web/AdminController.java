@@ -2,6 +2,8 @@ package com.zidio.nexushr.web;
 
 import com.zidio.nexushr.domain.AttendanceRecord;
 import com.zidio.nexushr.domain.CompanyHoliday;
+import com.zidio.nexushr.domain.Company;
+import com.zidio.nexushr.repository.CompanyRepository;
 import com.zidio.nexushr.domain.Employee;
 import com.zidio.nexushr.domain.RoleType;
 import com.zidio.nexushr.repository.CompanyHolidayRepository;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,16 +37,19 @@ public class AdminController {
     private final AttendanceService attendanceService;
     private final AuthorizationService authorizationService;
     private final CompanyHolidayRepository companyHolidayRepository;
+    private final CompanyRepository companyRepository;
 
     public AdminController(
             EmployeeService employeeService,
             AttendanceService attendanceService,
             AuthorizationService authorizationService,
-            CompanyHolidayRepository companyHolidayRepository) {
+            CompanyHolidayRepository companyHolidayRepository,
+            CompanyRepository companyRepository) {
         this.employeeService = employeeService;
         this.attendanceService = attendanceService;
         this.authorizationService = authorizationService;
         this.companyHolidayRepository = companyHolidayRepository;
+        this.companyRepository = companyRepository;
     }
 
     @GetMapping("/overview")
@@ -193,11 +199,25 @@ public class AdminController {
     }
 
     @GetMapping("/holidays")
-    public List<CompanyHoliday> holidays(Authentication authentication) {
-        String own = authorizationService.ownCompanyCode(authentication);
+    public List<CompanyHoliday> holidays(
+            Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String companyCode) {
+
+        boolean isHr = authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_HR".equals(authority.getAuthority()));
+
+        String selectedCompany = authorizationService.ownCompanyCode(authentication);
+
+        if (isHr && companyCode != null && !companyCode.isBlank()) {
+            selectedCompany = validateHolidayCompany(companyCode);
+        }
+
+        final String companyFilter = selectedCompany;
+
         return companyHolidayRepository.findAll().stream()
                 .filter(holiday -> authorizationService.seesAllCompanies(authentication)
-                        || CompanyHolidayCalendar.appliesToCompany(holiday, own))
+                        || CompanyHolidayCalendar.appliesToCompany(holiday, companyFilter))
                 .toList();
     }
 
@@ -205,32 +225,54 @@ public class AdminController {
     public CompanyHoliday addHoliday(
             @RequestBody Map<String, String> body,
             Authentication authentication) {
-        if (body == null || body.get("date") == null || body.get("name") == null || body.get("name").isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Holiday date and name are required");
-        }
-        LocalDate date;
-        try {
-            date = LocalDate.parse(body.get("date"));
-        } catch (Exception ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Holiday date must be YYYY-MM-DD");
-        }
-        String companyCode = body.get("companyCode");
-        if (companyCode != null && companyCode.isBlank()) {
-            companyCode = null;
-        }
-        if (!authorizationService.seesAllCompanies(authentication)) {
-            companyCode = authorizationService.ownCompanyCode(authentication);
-            if (companyCode == null || companyCode.isBlank()) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account has no company");
-            }
-        }
+
+        requireHrHolidayAccess(authentication);
+
+        LocalDate date = parseHolidayDate(body);
+        String companyCode = validateHolidayCompany(body.get("companyCode"));
+
         if (companyHolidayRepository.existsForDay(date, companyCode)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "That holiday is already saved");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "That holiday is already saved");
         }
+
         CompanyHoliday holiday = new CompanyHoliday();
         holiday.setHolidayDate(date);
-        holiday.setName(body.get("name").trim());
+        holiday.setName(validateHolidayName(body));
         holiday.setCompanyCode(companyCode);
+
+        return companyHolidayRepository.save(holiday);
+    }
+
+    @PutMapping("/holidays/{id}")
+    public CompanyHoliday updateHoliday(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            Authentication authentication) {
+
+        requireHrHolidayAccess(authentication);
+
+        CompanyHoliday holiday = companyHolidayRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Holiday not found"));
+
+        LocalDate date = parseHolidayDate(body);
+        String companyCode = validateHolidayCompany(body.get("companyCode"));
+        String name = validateHolidayName(body);
+
+        boolean sameHoliday = holiday.getHolidayDate().equals(date)
+                && holiday.getCompanyCode() != null
+                && holiday.getCompanyCode().equalsIgnoreCase(companyCode);
+
+        if (!sameHoliday && companyHolidayRepository.existsForDay(date, companyCode)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "That holiday is already saved");
+        }
+
+        holiday.setHolidayDate(date);
+        holiday.setName(name);
+        holiday.setCompanyCode(companyCode);
+
         return companyHolidayRepository.save(holiday);
     }
 
@@ -238,20 +280,69 @@ public class AdminController {
     public Map<String, Object> deleteHoliday(
             @PathVariable Long id,
             Authentication authentication) {
+
+        requireHrHolidayAccess(authentication);
+
         CompanyHoliday holiday = companyHolidayRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Holiday not found"));
-        if (!authorizationService.seesAllCompanies(authentication)) {
-            String own = authorizationService.ownCompanyCode(authentication);
-            if (holiday.getCompanyCode() == null
-                    || own == null
-                    || !own.equalsIgnoreCase(holiday.getCompanyCode())) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Holiday not found");
-            }
-        }
-        companyHolidayRepository.deleteById(id);
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Holiday not found"));
+
+        companyHolidayRepository.delete(holiday);
         return Map.of("deleted", true);
     }
 
+    private void requireHrHolidayAccess(Authentication authentication) {
+        boolean isHr = authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_HR".equals(authority.getAuthority()));
+
+        if (!isHr) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only HR can manage holidays");
+        }
+    }
+
+    private LocalDate parseHolidayDate(Map<String, String> body) {
+        if (body == null || body.get("date") == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Holiday date is required");
+        }
+
+        try {
+            return LocalDate.parse(body.get("date"));
+        } catch (Exception ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Holiday date must be YYYY-MM-DD");
+        }
+    }
+
+    private String validateHolidayName(Map<String, String> body) {
+        String name = body == null ? null : body.get("name");
+
+        if (name == null || name.isBlank() || name.trim().length() > 120) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Holiday name is required and must not exceed 120 characters");
+        }
+
+        return name.trim();
+    }
+
+    private String validateHolidayCompany(String requestedCode) {
+        if (requestedCode == null || requestedCode.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Company selection is required");
+        }
+
+        Company company = companyRepository.findByCodeIgnoreCase(
+                        requestedCode.trim())
+                .filter(Company::isActive)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Invalid or inactive company"));
+
+        return company.getCode();
+    }
     private void requireVisible(Long id, Authentication authentication) {
         Employee employee = employeeService.findById(id);
         if (!authorizationService.canSeeEmployee(employee, authentication)) {
