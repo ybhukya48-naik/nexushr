@@ -136,7 +136,7 @@ function todayIso() {
 
 function clock(value?: string) {
   const match = String(value ?? "").match(/(\d{2}):(\d{2})/);
-  return match ? `${match[1]}:${match[2]}` : "—";
+  return match ? `${match[1]}:${match[2]}` : "";
 }
 
 function asList<T>(value: unknown): T[] {
@@ -198,7 +198,7 @@ function isListedEmployee(role?: string) {
 
 function displayDate(value?: string) {
   if (!value) {
-    return "—";
+    return "";
   }
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) {
@@ -489,8 +489,8 @@ export default function Dashboard() {
           ? `Check out ${clock(checkOut)}`
           : "Still in";
     const extra = dayExtraSeconds(row, clockNow);
-    const reason = row.checkoutReason ? ` · ${checkoutReasonLabel(row.checkoutReason)}` : "";
-    return `Check in ${clock(row.checkInTime)} · ${state} · ${Math.floor(minutes / 60)}h ${minutes % 60}m${extra > 0 ? ` · Extra ${formatHoursSeconds(extra)}` : ""}${reason}`;
+    const reason = row.checkoutReason ? `  ${checkoutReasonLabel(row.checkoutReason)}` : "";
+    return `Check in ${clock(row.checkInTime)}  ${state}  ${Math.floor(minutes / 60)}h ${minutes % 60}m${extra > 0 ? `  Extra ${formatHoursSeconds(extra)}` : ""}${reason}`;
   }
   const idleWarnings = todayRows.filter((row) => row.yellowFlag).length;
   const maxPresent = Math.max(1, ...week.map((day) => day.present));
@@ -625,11 +625,11 @@ export default function Dashboard() {
     <div className="hr-home">
       <header className="hr-home-head">
         <div>
-          <p className="eyebrow">Operations · {company === "GORLE" ? "Gorle Group" : "CYOND"}</p>
+          <p className="eyebrow">Operations  {company === "GORLE" ? "Gorle Group" : "CYOND"}</p>
           <h2 title="A day is 9 hours. Check out does not start lunch. Start lunch is manual. Desktop idle over 30 minutes checks out. Three idle warnings cut half a day.">
             Good day, {displayName}
           </h2>
-          <p>As of {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · live workforce view</p>
+          <p>As of {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}  live workforce view</p>
         </div>
         <time dateTime={today}>
           {now.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}
@@ -642,8 +642,8 @@ export default function Dashboard() {
         </div>
         {me ? (
           <>
-            <p>{me.fullName} · {me.employeeCode} · {me.designation || me.roleType}</p>
-            <p>{me.email}{me.phone ? ` · ${me.phone}` : ""} · {me.department || "No department"} · {me.companyName || me.companyCode}</p>
+            <p>{me.fullName}  {me.employeeCode}  {me.designation || me.roleType}</p>
+            <p>{me.email}{me.phone ? `  ${me.phone}` : ""}  {me.department || "No department"}  {me.companyName || me.companyCode}</p>
             <p>{myRecord?.checkInTime ? attendanceTime(me.id) : "No check-in yet"}</p>
           </>
         ) : (
@@ -696,7 +696,7 @@ export default function Dashboard() {
             <button type="button" onClick={() => navigate("/employees")}>Open directory</button>
           </div>
           <p className="hr-empty">
-            {company === "GORLE" ? "Gorle Group" : "CYOND"} teams by department. Click a name to open that person’s month.
+            {company === "GORLE" ? "Gorle Group" : "CYOND"} teams by department. Click a name to open that persons month.
           </p>
           {activePeople.length === 0 ? (
             <p className="hr-empty">No employees in this company.</p>
@@ -716,7 +716,7 @@ export default function Dashboard() {
                             person.designation || person.roleType,
                             person.roleType === "MANAGER" ? "Manager" : null,
                             person.employeeCode,
-                          ].filter(Boolean).join(" · ")}
+                          ].filter(Boolean).join("  ")}
                         </span>
                       </li>
                     ))}
@@ -795,11 +795,11 @@ export default function Dashboard() {
                       <span>{row.employee?.fullName || "Employee"}</span>
                       <span>
                         {clock(row.checkInTime)}
-                        {" – "}
+                        {"  "}
                         {checkOut ? clock(checkOut) : "Still in"}
-                        {" · "}
+                        {"  "}
                         {formatHoursSeconds(dayCountedSeconds(row, clockNow))}
-                        {extra > 0 ? ` · Extra ${formatHoursSeconds(extra)}` : ""}
+                        {extra > 0 ? `  Extra ${formatHoursSeconds(extra)}` : ""}
                       </span>
                     </li>
                   );
@@ -858,7 +858,7 @@ export default function Dashboard() {
                 }}
               >
                 <strong>{choice.label}</strong>
-                <em>{dutyBusy === choice.type ? "Sending..." : sent ? `${status} · ${attendanceTime(me?.id)}` : status}</em>
+                <em>{dutyBusy === choice.type ? "Sending..." : sent ? `${status}  ${attendanceTime(me?.id)}` : status}</em>
               </button>
             );
           })}
@@ -872,7 +872,7 @@ export default function Dashboard() {
             {dutyToday.map((leave) => (
               <li key={leave.id}>
                 <span>
-                  {dutyName(leave.leaveType)} · {leave.employee?.fullName || "Employee"} · {leave.status === "APPROVED" ? "Approved" : "Waiting for HR"} · {attendanceTime(leave.employee?.id)}
+                  {dutyName(leave.leaveType)}  {leave.employee?.fullName || "Employee"}  {leave.status === "APPROVED" ? "Approved" : "Waiting for HR"}  {attendanceTime(leave.employee?.id)}
                 </span>
                 {leave.status === "PENDING" && (
                   <>
@@ -906,8 +906,8 @@ export default function Dashboard() {
                 return (
                   <li key={leave.id}>
                     <span>
-                      {dutyName(leave.leaveType)} · {leave.employee?.fullName || "Employee"} · {displayDate(leave.startDate)} to {displayDate(leave.endDate)}
-                      {waited > 0 ? ` · waiting ${waited} day${waited === 1 ? "" : "s"}` : ""}
+                      {dutyName(leave.leaveType)}  {leave.employee?.fullName || "Employee"}  {displayDate(leave.startDate)} to {displayDate(leave.endDate)}
+                      {waited > 0 ? `  waiting ${waited} day${waited === 1 ? "" : "s"}` : ""}
                     </span>
                     <button type="button" onClick={() => void updateLeaveStatus(leave.id!, "APPROVED").then(() => setRefreshTick((value) => value + 1))}>Approve</button>
                     <button type="button" onClick={() => {
@@ -1105,8 +1105,8 @@ export default function Dashboard() {
           <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
           <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "Actual lunch is included in paid hours, up to 60 minutes. Daily paid hours are capped at 9 hours." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
         </div>
-        <p className="hr-empty">Today: {formatTimer(workSeconds)} · Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)} · Today extra: {formatTimer(extraSeconds)}</p>
-        <p className="hr-empty">This month: {formatTimer(selfMonthSeconds)} · Extra: {formatTimer(selfMonthExtraSeconds)} · History: {formatTimer(selfHistorySeconds)} across {selfHistory.length} days</p>
+        <p className="hr-empty">Today: {formatTimer(workSeconds)}  Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)}  Today extra: {formatTimer(extraSeconds)}</p>
+        <p className="hr-empty">This month: {formatTimer(selfMonthSeconds)}  Extra: {formatTimer(selfMonthExtraSeconds)}  History: {formatTimer(selfHistorySeconds)} across {selfHistory.length} days</p>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>
             Check in
@@ -1133,7 +1133,7 @@ export default function Dashboard() {
             {payrollRows.length === 0 && <option value="">No payslip yet</option>}
             {payrollRows.map((row) => (
               <option key={row.id} value={row.id}>
-                {row.employee.fullName} · {row.payMonth}
+                {row.employee.fullName}  {row.payMonth}
               </option>
             ))}
           </select>
@@ -1151,7 +1151,7 @@ export default function Dashboard() {
 
       <section className="hr-card" id="employee-month">
         <div className="hr-card-title">
-          <h3>{lunchPerson ? `${lunchPerson.fullName} · last 30 days` : "All employees"}</h3>
+          <h3>{lunchPerson ? `${lunchPerson.fullName}  last 30 days` : "All employees"}</h3>
           {lunchPerson ? (
             <button type="button" onClick={viewAllToday}>View all</button>
           ) : (
@@ -1205,11 +1205,11 @@ export default function Dashboard() {
                       </button>
                       <span>
                         {person.designation || person.employeeCode || ""}
-                        {person.siteVisitor ? " · Site" : ""}
+                        {person.siteVisitor ? "  Site" : ""}
                         {dutyToday.some((leave) => leave.employee?.id === person.id)
-                          ? ` · ${dutyToday.filter((leave) => leave.employee?.id === person.id).map((leave) =>
+                          ? `  ${dutyToday.filter((leave) => leave.employee?.id === person.id).map((leave) =>
                             leave.leaveType === "WFH"
-                              ? `Work from home · ${attendanceTime(person.id)}`
+                              ? `Work from home  ${attendanceTime(person.id)}`
                               : dutyName(leave.leaveType),
                           ).join(", ")}`
                           : ""}
@@ -1251,7 +1251,7 @@ export default function Dashboard() {
                   </td>
                   {spanDates(rosterView).map((date) => {
                     const row = rangeRows.find((item) => item.employee?.id === person.id && String(item.attendanceDate ?? "").slice(0, 10) === date);
-                    return <td key={date}>{row?.checkInTime ? `${Math.floor(clockedWorkMinutes(row) / 60)}h ${clockedWorkMinutes(row) % 60}m` : "—"}</td>;
+                    return <td key={date}>{row?.checkInTime ? `${Math.floor(clockedWorkMinutes(row) / 60)}h ${clockedWorkMinutes(row) % 60}m` : ""}</td>;
                   })}
                 </tr>
               ))}

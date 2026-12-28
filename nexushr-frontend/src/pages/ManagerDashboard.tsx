@@ -3,6 +3,8 @@ import { getCurrentEmployee, getEmployees, type EmployeeResponse } from "../api"
 import {
   checkOut,
   officeCheckIn,
+  startLunch,
+  endLunch,
   getAttendanceByDate,
   dayCountedSeconds,
   dayExtraSeconds,
@@ -24,7 +26,7 @@ function todayIso() {
 
 function clock(value?: string) {
   const match = String(value ?? "").match(/(\d{2}):(\d{2})/);
-  return match ? `${match[1]}:${match[2]}` : "—";
+  return match ? `${match[1]}:${match[2]}` : "";
 }
 
 function formatTimer(totalSeconds: number) {
@@ -72,12 +74,17 @@ export default function ManagerDashboard() {
           (employee) => employee.active && current ? employee.reportingManagerId === current.id : false,
         );
         setTeam(myTeam);
+        const allAttendance = asList<AttendanceRecord>(attendance);
         const teamIds = new Set(myTeam.map((m) => m.id));
-        const rows = asList<AttendanceRecord>(attendance).filter(
+        const rows = allAttendance.filter(
           (row) => row.employee && teamIds.has(row.employee.id),
         );
         setTodayRows(rows);
-        setSelfRecord(current?.id ? rows.find((row) => row.employee?.id === current.id) ?? null : null);
+        setSelfRecord(
+          current?.id
+            ? allAttendance.find((row) => row.employee?.id === current.id) ?? null
+            : null,
+        );
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load the manager dashboard.");
@@ -138,13 +145,13 @@ export default function ManagerDashboard() {
     }
   }
 
-  async function punchLunch(kind: "out" | "in") {
+  async function punchLunch(kind: "start" | "end") {
     if (!me) return;
     setPunching(true);
     setPunchNote("");
     try {
-      await (kind === "out" ? checkOut(me.id, true) : officeCheckIn(me.id));
-      setPunchNote(kind === "out" ? "Lunch started. Working hours are paused." : "Lunch ended. Working hours continue.");
+      await (kind === "start" ? startLunch() : endLunch());
+      setPunchNote(kind === "start" ? "Lunch started. Working hours are paused." : "Lunch ended. Working hours continue.");
       setRefreshTick((v) => v + 1);
     } catch (err) {
       setPunchNote(err instanceof Error ? err.message.replace(/^Attendance API failed:\s*/i, "") : "Lunch punch could not be saved.");
@@ -162,7 +169,7 @@ export default function ManagerDashboard() {
         : status === "HOLIDAY" ? "Holiday"
         : status === "INACTIVE" ? "Inactive"
         : "No check-in";
-      return { in: "—", out: "—", status: label, hours: "0h 0m" };
+      return { in: "", out: "", status: label, hours: "0h 0m" };
     }
     const minutes = Math.floor(dayCountedSeconds(row, clockNow) / 60);
     const out = shownCheckOut(row);
@@ -175,10 +182,10 @@ export default function ManagerDashboard() {
           : "Still in";
     return {
       in: clock(row.checkInTime),
-      out: out ? clock(out) : "—",
+      out: out ? clock(out) : "",
       status,
       hours: `${Math.floor(minutes / 60)}h ${minutes % 60}m`,
-      reason: row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "—",
+      reason: row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "",
     };
   }
 
@@ -190,7 +197,7 @@ export default function ManagerDashboard() {
     <div className="hr-home">
       <header className="hr-home-head">
         <div>
-          <p className="eyebrow">Manager · {me?.department || "Team"}</p>
+          <p className="eyebrow">Manager  {me?.department || "Team"}</p>
           <h2>Good day, {me?.fullName?.trim() || "Manager"}</h2>
           <p>Your attendance and your team's status for today.</p>
         </div>
@@ -241,10 +248,10 @@ export default function ManagerDashboard() {
           <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !selfOpen} onClick={() => void punchSelf("out")}>
             Check out
           </button>
-          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !selfOpen || dayFull} onClick={() => void punchLunch("out")}>
+          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !selfOpen || dayFull} onClick={() => void punchLunch("start")}>
             Start lunch
           </button>
-          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !onLunch} onClick={() => void punchLunch("in")}>
+          <button className="secondary-button" type="button" disabled={punching || !windowsPunch || !me || !onLunch} onClick={() => void punchLunch("end")}>
             End lunch
           </button>
         </div>
@@ -254,7 +261,7 @@ export default function ManagerDashboard() {
 
       <section className="hr-card">
         <div className="hr-card-title">
-          <h3>My team — today's attendance</h3>
+          <h3>My team  today's attendance</h3>
           <span className="hr-empty">Read-only view of your assigned team.</span>
         </div>
         {team.length === 0 ? (

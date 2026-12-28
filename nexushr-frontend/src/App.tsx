@@ -603,7 +603,7 @@ function AppRoutes() {
                 aria-label="Notifications"
                 aria-expanded={bellOpen}
               >
-                <span aria-hidden="true">ðŸ””</span>
+                <span aria-hidden="true"></span>
               </button>
               {bellOpen && (
                 <div className="bell-menu">
@@ -1017,7 +1017,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
             <div className="login-card-brand">
               <div className="login-brand-logos" onDragStart={(event) => event.preventDefault()}>
                 <div className="login-logo-slot">
-                  <img className="login-logo-cyond" src="/images/cyond-logo.png" alt="CYOND â€” The Building Doctor" draggable={false} onError={(event) => { event.currentTarget.src = "/images/cyond-logo.jpeg"; }} onDragStart={(event) => event.preventDefault()} />
+                  <img className="login-logo-cyond" src="/images/cyond-logo.png" alt="CYOND  The Building Doctor" draggable={false} onError={(event) => { event.currentTarget.src = "/images/cyond-logo.jpeg"; }} onDragStart={(event) => event.preventDefault()} />
                 </div>
                 <div className="login-logo-slot">
                   <img className="login-logo-gorle" src="/images/gorle-group-emblem.png" alt="Gorle Group" draggable={false} onError={(event) => { event.currentTarget.src = "/images/gorle-group-logo.jpeg"; }} onDragStart={(event) => event.preventDefault()} />
@@ -1189,7 +1189,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
 
               {!loading && (
                 <span className="login-submit-arrow" aria-hidden="true">
-                  →
+
                 </span>
               )}
 
@@ -1235,7 +1235,7 @@ function Login({ kind = "hr" }: { kind?: "hr" | "employee" | "manager" | "admin"
 
 function formatClock(value?: string) {
   if (!value) {
-    return "â€”";
+    return "";
   }
   const match = String(value).match(/(\d{2}):(\d{2})/);
   return match ? `${match[1]}:${match[2]}` : value;
@@ -1253,7 +1253,7 @@ function punchPairs(entries: AttendanceAuditEntry[], date: string, record?: Atte
       && (entry.action === "CHECK_IN" || entry.action === "CHECK_OUT"))
     .sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")));
   for (const entry of relevant) {
-    const time = formatClock(entry.detail) === "â€”" ? formatClock(entry.createdAt) : formatClock(entry.detail);
+    const time = formatClock(entry.detail) === "" ? formatClock(entry.createdAt) : formatClock(entry.detail);
     if (entry.action === "CHECK_IN") {
       pairs.push({ checkIn: time });
     } else if (pairs.length > 0 && !pairs[pairs.length - 1].checkOut) {
@@ -1356,7 +1356,7 @@ function EmployeeDashboard() {
             .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate))[0];
           setNextHoliday(
             upcoming
-              ? `${new Date(`${upcoming.holidayDate}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} Â· ${upcoming.name}`
+              ? `${new Date(`${upcoming.holidayDate}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}  ${upcoming.name}`
               : "None listed",
           );
           const pay = (Array.isArray(payroll) ? payroll : [])
@@ -1546,8 +1546,8 @@ function EmployeeDashboard() {
           <h2>Good day, {employee.fullName}</h2>
           <p>
             {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" })}
-            {" Â· "}General shift 9:30â€“6:30
-            {" Â· "}Next holiday {nextHoliday}
+            {"  "}General shift 9:306:30
+            {"  "}Next holiday {nextHoliday}
           </p>
         </div>
       </div>
@@ -1619,7 +1619,7 @@ function EmployeeDashboard() {
         );
         const wfhTime = !todayRecord?.checkInTime
           ? "No check-in yet"
-          : `Check in ${formatClock(todayRecord.checkInTime)} Â· ${todayRecord.checkOutTime ? `Check out ${formatClock(todayRecord.checkOutTime)}` : "Still in"} Â· ${formatHoursSeconds(todaySeconds)}`;
+          : `Check in ${formatClock(todayRecord.checkInTime)}  ${todayRecord.checkOutTime ? `Check out ${formatClock(todayRecord.checkOutTime)}` : "Still in"}  ${formatHoursSeconds(todaySeconds)}`;
         const onLunch = onLunchNow;
         const lunchStarted = onLunch ? new Date(String(todayRecord?.checkOutTime)).getTime() : 0;
         const lunchSeconds = lunchStarted
@@ -1690,7 +1690,7 @@ function EmployeeDashboard() {
             </section>
             <section className="home-board">
               <article className="home-clock-card">
-                <span>{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" })} Â· General shift 9:30â€“6:30</span>
+                <span>{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" })}  General shift 9:306:30</span>
                 <div className="home-timers">
                   <div>
                     <div className="attendance-actions">
@@ -1794,11 +1794,11 @@ function EmployeeDashboard() {
                   );
                   const timeLine = !todayRecord?.checkInTime
                     ? "No check-in yet"
-                    : `Check in ${formatClock(todayRecord.checkInTime)} Â· ${todayRecord.checkOutTime ? `Check out ${formatClock(todayRecord.checkOutTime)}` : "Still in"} Â· ${formatHoursSeconds(todaySeconds)}`;
+                    : `Check in ${formatClock(todayRecord.checkInTime)}  ${todayRecord.checkOutTime ? `Check out ${formatClock(todayRecord.checkOutTime)}` : "Still in"}  ${formatHoursSeconds(todaySeconds)}`;
                   const status = sent?.status === "APPROVED"
-                    ? `Approved Â· ${timeLine}`
+                    ? `Approved  ${timeLine}`
                     : sent
-                    ? `Waiting for HR Â· ${timeLine}`
+                    ? `Waiting for HR  ${timeLine}`
                     : "Ask HR";
                   return (
                     <button
@@ -1868,7 +1868,7 @@ function EmployeeDashboard() {
                 <ul className="dash-punches">
                   {pairs.map((pair, index) => (
                     <li key={`${pair.checkIn}-${index}`}>
-                      Check in {pair.checkIn} Â· Check out {pair.checkOut ?? "still in"}
+                      Check in {pair.checkIn}  Check out {pair.checkOut ?? "still in"}
                     </li>
                   ))}
                 </ul>
@@ -1907,17 +1907,17 @@ function EmployeeDashboard() {
                       return (
                         <tr key={date}>
                           <td>{new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</td>
-                          <td>{dayPairs.length > 0 ? dayPairs.map((pair) => pair.checkIn).join(", ") : "â€”"}</td>
-                          <td>{!row?.checkInTime ? "â€”" : !checkOut ? "Still in" : dayPairs.length > 0 ? dayPairs.map((pair) => pair.checkOut ?? formatClock(checkOut)).join(", ") : formatClock(checkOut)}</td>
+                          <td>{dayPairs.length > 0 ? dayPairs.map((pair) => pair.checkIn).join(", ") : ""}</td>
+                          <td>{!row?.checkInTime ? "" : !checkOut ? "Still in" : dayPairs.length > 0 ? dayPairs.map((pair) => pair.checkOut ?? formatClock(checkOut)).join(", ") : formatClock(checkOut)}</td>
                           <td>{row?.checkInTime ? formatHoursSeconds(dayCountedSeconds(row, clockNow)) : "No check-in"}</td>
-                          <td>{row?.checkInTime ? formatHoursSeconds(dayExtraSeconds(row, clockNow)) : "â€”"}</td>
+                          <td>{row?.checkInTime ? formatHoursSeconds(dayExtraSeconds(row, clockNow)) : ""}</td>
                           <td>{[
                             row?.attendanceStatus === "LUNCH" ? "On lunch" : "",
                             row?.attendanceStatus === "IDLE" ? "Idle checkout" : "",
                             row?.lateWarning ? "Late" : "",
                             row?.yellowFlag && row?.attendanceStatus !== "IDLE" ? "Inactive" : "",
                             row?.blueFlag ? "No check-out" : "",
-                          ].filter(Boolean).join(", ") || "â€”"}</td>
+                          ].filter(Boolean).join(", ") || ""}</td>
                         </tr>
                       );
                     })}

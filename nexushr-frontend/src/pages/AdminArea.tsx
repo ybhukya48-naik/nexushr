@@ -39,9 +39,9 @@ function AdminCompanies() {
               <p className="eyebrow">{code === "GORLE" ? "Gorle Group" : code}</p>
               <h3>
                 {people.filter((person) => person.active).length} people
-                {" · "}
+                {"  "}
                 {people.filter((person) => person.role === "HR" && person.active).length} HR
-                {" · "}
+                {"  "}
                 {people.filter((person) => person.role === "MANAGER" && person.active).length} managers
               </h3>
             </div>
@@ -64,7 +64,7 @@ function AdminCompanies() {
                       <span className="admin-sub">{person.employeeCode}</span>
                     </td>
                     <td>{person.role}</td>
-                    <td>{person.designation || "—"}</td>
+                    <td>{person.designation || ""}</td>
                     <td>{
                       !person.checkInTime
                         ? "No check-in"
@@ -166,8 +166,8 @@ function AdminAudit() {
             <tbody>
               {rows.map((row, index) => (
                 <tr key={`${row.createdAt}-${index}`}>
-                  <td>{row.createdAt?.replace("T", " ").slice(0, 16) || "—"}</td>
-                  <td>{row.actorName || "—"}</td>
+                  <td>{row.createdAt?.replace("T", " ").slice(0, 16) || ""}</td>
+                  <td>{row.actorName || ""}</td>
                   <td>{row.action}</td>
                   <td>{row.detail}</td>
                 </tr>

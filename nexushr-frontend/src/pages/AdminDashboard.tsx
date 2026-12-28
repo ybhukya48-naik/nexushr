@@ -40,7 +40,7 @@ function formatTimer(totalSeconds: number) {
 
 function formatClock(value?: string | null) {
   if (!value) {
-    return "—";
+    return "";
   }
   const match = value.match(/(\d{2}:\d{2})/);
   return match ? match[1] : value;
@@ -63,14 +63,14 @@ function punchLine(row: AdminEmployeeRow) {
     if (status === "INACTIVE") return "Inactive";
     return "No check-in";
   }
-  if (row.attendanceStatus === "LUNCH") return `In ${formatClock(row.checkInTime)} · On lunch`;
+  if (row.attendanceStatus === "LUNCH") return `In ${formatClock(row.checkInTime)}  On lunch`;
   if (row.attendanceStatus === "IDLE") {
     const reason = row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "Idle checkout";
-    return `In ${formatClock(row.checkInTime)} · Out ${formatClock(row.checkOutTime)} · ${reason}`;
+    return `In ${formatClock(row.checkInTime)}  Out ${formatClock(row.checkOutTime)}  ${reason}`;
   }
-  if (!row.checkOutTime) return `In ${formatClock(row.checkInTime)} · Still in`;
-  const reason = row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "—";
-  return `In ${formatClock(row.checkInTime)} · Out ${formatClock(row.checkOutTime)} · ${reason}`;
+  if (!row.checkOutTime) return `In ${formatClock(row.checkInTime)}  Still in`;
+  const reason = row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "";
+  return `In ${formatClock(row.checkInTime)}  Out ${formatClock(row.checkOutTime)}  ${reason}`;
 }
 
 function statusLabel(status?: string | null) {
@@ -248,9 +248,9 @@ export default function AdminDashboard() {
     <div className="hr-home admin-dashboard">
       <header className="hr-home-head">
         <div>
-          <p className="eyebrow">Administration · {companyName}</p>
+          <p className="eyebrow">Administration  {companyName}</p>
           <h2>Good day, {displayName}</h2>
-          <p>As of {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · company control center</p>
+          <p>As of {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}  company control center</p>
         </div>
         <time dateTime={now.toISOString()}>
           {now.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}
@@ -369,7 +369,7 @@ export default function AdminDashboard() {
                         {[
                           person.designation || person.role,
                           person.role === "MANAGER" ? "Manager" : null,
-                        ].filter(Boolean).join(" · ")}
+                        ].filter(Boolean).join("  ")}
                       </span>
                     </li>
                   ))}
@@ -397,7 +397,7 @@ export default function AdminDashboard() {
               <li key={person.id}>
                 <span>
                   <strong>{person.fullName}</strong>
-                            {` · ${statusLabel(person.attendanceStatus)}`}
+                            {`  ${statusLabel(person.attendanceStatus)}`}
                 </span>
                 <span>{punchLine(person)}</span>
               </li>
@@ -442,7 +442,7 @@ function Leader({ person, reports }: { person: AdminEmployeeRow; reports: AdminE
       <h3>{person.fullName}</h3>
       <p className="admin-leader-meta">
         {person.designation || person.role}
-        {person.department ? ` · ${person.department}` : ""}
+        {person.department ? `  ${person.department}` : ""}
       </p>
       <p className="admin-leader-meta">{punchLine(person)}</p>
       <ul className="admin-leader-people">
@@ -450,7 +450,7 @@ function Leader({ person, reports }: { person: AdminEmployeeRow; reports: AdminE
           <li key={report.id}>
             <span>
               <strong>{report.fullName}</strong>
-              {report.designation ? ` · ${report.designation}` : ""}
+              {report.designation ? `  ${report.designation}` : ""}
             </span>
             <span>{punchLine(report)}</span>
           </li>
