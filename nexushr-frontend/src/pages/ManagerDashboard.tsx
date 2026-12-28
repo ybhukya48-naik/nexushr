@@ -4,7 +4,6 @@ import {
   checkOut,
   officeCheckIn,
   getAttendanceByDate,
-  clockedWorkMinutes,
   dayCountedSeconds,
   dayExtraSeconds,
   formatHoursSeconds,
@@ -165,7 +164,7 @@ export default function ManagerDashboard() {
         : "No check-in";
       return { in: "—", out: "—", status: label, hours: "0h 0m" };
     }
-    const minutes = clockedWorkMinutes(row, clockNow);
+    const minutes = Math.floor(dayCountedSeconds(row, clockNow) / 60);
     const out = shownCheckOut(row);
     const status = row.attendanceStatus === "LUNCH"
       ? "On lunch"

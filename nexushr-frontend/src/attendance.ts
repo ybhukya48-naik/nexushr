@@ -13,6 +13,7 @@ export interface AttendanceRecord {
   closedWorkMinutes?: number;
   breakMinutes?: number;
   lunchMinutes?: number;
+  lunchTaken?: boolean;
   manualLunch?: boolean;
   lunchStartedAt?: string | null;
   lastActivityAt?: string | null;
@@ -140,7 +141,7 @@ export function shownCheckOut(
 
 export const DAY_PRESENCE_MINUTES = 9 * 60;
 
-type PresenceRecord = (Pick<AttendanceRecord, "checkInTime" | "checkOutTime" | "breakMinutes" | "lunchMinutes" | "workMinutes" | "sessionStartedAt" | "attendanceStatus"> & {
+type PresenceRecord = (Pick<AttendanceRecord, "checkInTime" | "checkOutTime" | "breakMinutes" | "lunchMinutes" | "lunchTaken" | "workMinutes" | "sessionStartedAt" | "attendanceStatus"> & {
   attendanceDate?: string;
   manualLunch?: boolean;
   lunchStartedAt?: string | null;
@@ -179,12 +180,9 @@ export function presenceMinutes(
 }
 
 function paidLunchSeconds(record?: PresenceRecord, now = new Date()) {
-  let seconds = Math.max(
-    0,
-    record?.manualLunch
-      ? record.lunchMinutes ?? 0
-      : record?.breakMinutes ?? 0,
-  ) * 60;
+  let seconds = record?.lunchTaken
+    ? Math.max(0, Math.min(60, record.lunchMinutes ?? 0)) * 60
+    : 0;
 
   const activeLunchStart = record?.manualLunch
     ? record.lunchStartedAt
