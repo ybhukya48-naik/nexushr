@@ -16,6 +16,7 @@ import com.zidio.nexushr.repository.PayrollRepository;
 import com.zidio.nexushr.repository.LeaveRequestRepository;
 import com.zidio.nexushr.domain.LeaveStatus;
 import com.zidio.nexushr.web.dto.PayrollAutoComponentsResponse;
+import com.zidio.nexushr.web.dto.AttendancePenaltyDetail;
 import com.zidio.nexushr.web.dto.PayrollRequest;
 import com.zidio.nexushr.web.dto.PayrollEditRequest;
 import com.zidio.nexushr.web.dto.PayslipResponse;
@@ -638,6 +639,42 @@ public class PayrollService {
                 .sum();
         int payableWorkedMinutes = Math.max(0, workedMinutes - deductedMinutes);
 
+        int attendancePenaltyMinutes = records.stream()
+                .mapToInt(record -> Math.max(0,
+                        record.getDeductedMinutes() == null ? 0 : record.getDeductedMinutes()))
+                .sum();
+
+        long lateFlagCount = records.stream()
+                .filter(record -> Boolean.TRUE.equals(record.getLateWarning()))
+                .count();
+
+        long yellowFlagCount = records.stream()
+                .filter(record -> Boolean.TRUE.equals(record.getYellowFlag()))
+                .count();
+
+        long redFlagCount = records.stream()
+                .filter(record -> Boolean.TRUE.equals(record.getRedFlag()))
+                .count();
+
+        List<AttendancePenaltyDetail> attendancePenaltyDetails = records.stream()
+                .filter(record -> Boolean.TRUE.equals(record.getLateWarning())
+                        || Boolean.TRUE.equals(record.getYellowFlag())
+                        || Boolean.TRUE.equals(record.getRedFlag())
+                        || (record.getDeductedMinutes() != null
+                                && record.getDeductedMinutes() > 0))
+                .sorted(java.util.Comparator.comparing(
+                        AttendanceRecord::getAttendanceDate,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .map(record -> new AttendancePenaltyDetail(
+                        record.getAttendanceDate(),
+                        Boolean.TRUE.equals(record.getLateWarning()),
+                        Boolean.TRUE.equals(record.getYellowFlag()),
+                        Boolean.TRUE.equals(record.getRedFlag()),
+                        Math.max(0, record.getDeductedMinutes() == null
+                                ? 0 : record.getDeductedMinutes()),
+                        record.getPenaltyNote()))
+                .toList();
+
         Integer todayWorkedMinutes = month.equals(YearMonth.from(now))
                 ? records.stream()
                     .filter(record -> now.toLocalDate().equals(record.getAttendanceDate()))
@@ -710,7 +747,13 @@ public class PayrollService {
                     ZERO.setScale(2, RoundingMode.HALF_UP),
                     unpaidLeaveMinutes,
                     unpaidLeaveDeduction,
-                    basicSalary.setScale(2, RoundingMode.HALF_UP)
+                    basicSalary.setScale(2, RoundingMode.HALF_UP),
+                    attendancePenaltyMinutes,
+                    lateFlagCount,
+                    yellowFlagCount,
+                    redFlagCount,
+                    attendancePenaltyDetails,
+                    ZERO.setScale(2, RoundingMode.HALF_UP)
             );
         }
 
@@ -720,6 +763,17 @@ public class PayrollService {
 
         BigDecimal leaveDeduction = perMinuteRate
                 .multiply(BigDecimal.valueOf(shortfallMinutes))
+                .setScale(2, RoundingMode.HALF_UP);
+
+
+        int shortfallWithoutAttendancePenalties = Math.max(
+                0, expectedWorkMinutes - workedMinutes - paidLeaveMinutes);
+
+        int attendancePenaltyShortfallMinutes = Math.max(
+                0, shortfallMinutes - shortfallWithoutAttendancePenalties);
+
+        BigDecimal attendancePenaltyDeduction = perMinuteRate
+                .multiply(BigDecimal.valueOf(attendancePenaltyShortfallMinutes))
                 .setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal overtimeAmount = ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -752,7 +806,13 @@ public class PayrollService {
                 leaveDeduction,
                 unpaidLeaveMinutes,
                 unpaidLeaveDeduction,
-                monthlyPayable
+                monthlyPayable,
+                attendancePenaltyMinutes,
+                lateFlagCount,
+                yellowFlagCount,
+                redFlagCount,
+                attendancePenaltyDetails,
+                ZERO.setScale(2, RoundingMode.HALF_UP)
         );
     }
 
@@ -842,3 +902,4 @@ public class PayrollService {
                 && holiday.getHolidayDate().getYear() == 2027;
     }
 }
+

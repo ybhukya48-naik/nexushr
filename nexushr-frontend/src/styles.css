@@ -1101,6 +1101,99 @@ tbody tr:hover td {
   margin-bottom: 0;
 }
 
+.payroll-penalty-summary {
+  border: 1px solid #f0d6b4;
+  background: #fffaf3;
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.payroll-penalty-summary > strong,
+.payroll-penalty-details > strong {
+  color: #713b12;
+}
+
+.payroll-penalty-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.payroll-penalty-stats > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #f0dfc9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.payroll-penalty-stats span,
+.payroll-penalty-row span {
+  color: #66513c;
+  font-size: 12px;
+}
+
+.payroll-penalty-stats strong {
+  color: #873c0b;
+  font-size: 16px;
+}
+
+.payroll-penalty-summary p {
+  margin: 0;
+  color: #66513c;
+  font-size: 13px;
+}
+
+.payroll-penalty-details {
+  display: grid;
+  gap: 8px;
+}
+
+.payroll-penalty-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  padding: 10px;
+  border: 1px solid #eadcc9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.payroll-penalty-row > div:first-child,
+.payroll-penalty-time {
+  display: grid;
+  gap: 3px;
+}
+
+.payroll-penalty-row > div:first-child strong {
+  color: #263c50;
+}
+
+.payroll-penalty-time {
+  text-align: right;
+}
+
+.payroll-penalty-time strong {
+  color: #a33d18;
+}
+
+.payroll-penalty-row p {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .payroll-penalty-row {
+    grid-template-columns: 1fr;
+  }
+
+  .payroll-penalty-time {
+    text-align: left;
+  }
+}
+
 .payroll-auto-toggle-row {
   display: flex;
   align-items: center;

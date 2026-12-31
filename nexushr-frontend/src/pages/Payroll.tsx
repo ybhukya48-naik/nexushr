@@ -794,6 +794,78 @@ export default function Payroll() {
                       <div><span>Overtime earnings</span><strong>{money(autoComponents.overtimeAmount)}</strong></div>
                       <div className="payroll-payable"><span>Monthly payable salary</span><strong>{money(autoComponents.monthlyPayable)}</strong></div>
                     </div>
+
+                    <div className="payroll-penalty-summary">
+                      <strong>Attendance flag deductions</strong>
+
+                      <div className="payroll-penalty-stats">
+                        <div>
+                          <span>Total deducted time</span>
+                          <strong>{hoursMinutes(autoComponents.attendancePenaltyMinutes ?? 0)}</strong>
+                        </div>
+                        <div>
+                          <span>Flag-based salary deduction</span>
+                          <strong>{money(autoComponents.attendancePenaltyDeduction ?? 0)}</strong>
+                        </div>
+                        <div>
+                          <span>Late flags</span>
+                          <strong>{autoComponents.lateFlagCount ?? 0}</strong>
+                        </div>
+                        <div>
+                          <span>Yellow flags</span>
+                          <strong>{autoComponents.yellowFlagCount ?? 0}</strong>
+                        </div>
+                        <div>
+                          <span>Red flags</span>
+                          <strong>{autoComponents.redFlagCount ?? 0}</strong>
+                        </div>
+                      </div>
+
+                      <p>
+                        Attendance deductions are already included in the payroll-eligible hours calculation.
+                        They are displayed here for transparency and are not deducted a second time.
+                      </p>
+
+                      {(autoComponents.attendancePenaltyDetails ?? []).length > 0 ? (
+                        <div className="payroll-penalty-details">
+                          <strong>Date-wise attendance flags</strong>
+
+                          {(autoComponents.attendancePenaltyDetails ?? []).map((detail, index) => (
+                            <div
+                              className="payroll-penalty-row"
+                              key={`${detail.attendanceDate}-${index}`}
+                            >
+                              <div>
+                                <strong>{detail.attendanceDate}</strong>
+                                <span>
+                                  {[
+                                    detail.lateWarning ? "Late warning" : null,
+                                    detail.yellowFlag ? "Yellow flag" : null,
+                                    detail.redFlag ? "Red flag" : null
+                                  ].filter(Boolean).join(" Â· ") || "Attendance flag"}
+                                </span>
+                              </div>
+
+                              <div className="payroll-penalty-time">
+                                <strong>{hoursMinutes(detail.deductedMinutes ?? 0)}</strong>
+                                <span>Deducted</span>
+                              </div>
+
+                              <p>
+                                {detail.penaltyNote?.trim()
+                                  ? detail.penaltyNote
+                                  : detail.deductedMinutes > 0
+                                    ? "Attendance penalty applied."
+                                    : "Flag recorded; monthly penalty threshold not reached on this date."}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p>No attendance flag deductions recorded for this month.</p>
+                      )}
+                    </div>
+
                     <span>
                       {payMonth}: {autoComponents.businessDays} scheduled working days, {autoComponents.presentDays} present days. Total worked {hoursMinutes(autoComponents.workedMinutes)}; payroll-eligible {hoursMinutes(autoComponents.payableWorkedMinutes ?? autoComponents.workedMinutes)}; expected monthly hours {hoursMinutes(autoComponents.expectedWorkMinutes)}; approved paid casual leave {hoursMinutes(autoComponents.paidLeaveMinutes)}.
                       {ctc.trim() ? ` Yearly CTC ${money(Number(ctc))}. One month is ${money(Number(ctc) / 12)}.` : selectedEmployeeData?.annualCtc != null ? ` Stored yearly CTC ${money(selectedEmployeeData.annualCtc)}. One month is ${money(selectedEmployeeData.annualCtc / 12)}.` : selectedEmployeeData?.baseSalary ? ` Legacy monthly salary ${money(selectedEmployeeData.baseSalary)}.` : " Enter or save a yearly CTC before pay can be calculated."}
@@ -1291,4 +1363,5 @@ export default function Payroll() {
     </section>
   );
 }
+
 

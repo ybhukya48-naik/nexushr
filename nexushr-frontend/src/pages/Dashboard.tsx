@@ -4,7 +4,9 @@ import {
   downloadPayslipPdf,
   emailPayslip,
   getCurrentEmployee,
+  getCyondSiteEngineerAttendance,
   getEmployees,
+  type CyondSiteEngineerAttendanceResponse,
   getHolidays,
   getPayrollRecords,
   type PayrollRecord,
@@ -244,6 +246,10 @@ export default function Dashboard() {
   const [pickedLoading, setPickedLoading] = useState(false);
   const [showAllDays, setShowAllDays] = useState(false);
   const [teamOpen, setTeamOpen] = useState(true);
+  const [siteEngineerAttendance, setSiteEngineerAttendance] =
+    useState<CyondSiteEngineerAttendanceResponse | null>(null);
+  const [siteEngineerLoading, setSiteEngineerLoading] = useState(false);
+  const [siteEngineerError, setSiteEngineerError] = useState("");
 
   useEffect(() => {
     if (!me) return;
@@ -366,6 +372,47 @@ export default function Dashboard() {
       document.removeEventListener("visibilitychange", refreshWhenShown);
     };
   }, [company, refreshTick]);
+
+  useEffect(() => {
+    if (company !== "CYOND" || me?.roleType !== "HR") {
+      setSiteEngineerAttendance(null);
+      setSiteEngineerError("");
+      setSiteEngineerLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const month = todayIso().slice(0, 7);
+
+    setSiteEngineerLoading(true);
+    setSiteEngineerError("");
+
+    getCyondSiteEngineerAttendance(month)
+      .then((result) => {
+        if (!cancelled) {
+          setSiteEngineerAttendance(result);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSiteEngineerAttendance(null);
+          setSiteEngineerError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load Site Engineer attendance.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSiteEngineerLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [company, me?.roleType, refreshTick]);
 
   useEffect(() => {
     if (!lunchEmployeeId) {
@@ -727,6 +774,78 @@ export default function Dashboard() {
           )}
         </section>
       )}
+
+      {company === "CYOND" && me?.roleType === "HR" && (
+        <section className="hr-card" id="cyond-site-engineer-attendance">
+          <div className="hr-card-title">
+            <h3>CYOND Site Engineer Attendance</h3>
+            <span>{siteEngineerAttendance?.month || todayIso().slice(0, 7)}</span>
+          </div>
+
+          {siteEngineerLoading ? (
+            <p className="hr-empty">Loading Site Engineer attendance...</p>
+          ) : siteEngineerError ? (
+            <p className="hr-empty">{siteEngineerError}</p>
+          ) : !siteEngineerAttendance?.engineers?.length ? (
+            <p className="hr-empty">No matching Site Engineer records found in NexusHR.</p>
+          ) : (
+            <>
+              <div className="hr-kpis">
+                <div>
+                  <span>Engineers matched</span>
+                  <strong>{siteEngineerAttendance.engineerCount}</strong>
+                </div>
+                <div>
+                  <span>Monthly actual hours</span>
+                  <strong>{Number(siteEngineerAttendance.totalActualWorkingHours).toFixed(2)} h</strong>
+                </div>
+                <div>
+                  <span>Monthly credited hours</span>
+                  <strong>{Number(siteEngineerAttendance.totalCreditedWorkingHours).toFixed(2)} h</strong>
+                </div>
+              </div>
+
+              <div className="hr-history-table">
+                <table className="employees-table">
+                  <thead>
+                    <tr>
+                      <th>Site Engineer</th>
+                      <th>Today Actual</th>
+                      <th>Today Credited</th>
+                      <th>Status</th>
+                      <th>Monthly Actual</th>
+                      <th>Monthly Credited</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {siteEngineerAttendance.engineers.map((engineer) => {
+                      const todayRecord = engineer.days.find(
+                        (day) => day.date?.slice(0, 10) === todayIso(),
+                      );
+
+                      return (
+                        <tr key={engineer.nexusEmployeeId}>
+                          <td>
+                            <strong>{engineer.nexusEmployeeName}</strong>
+                            <br />
+                            <small>{engineer.nexusEmployeeCode}</small>
+                          </td>
+                          <td>{todayRecord ? `${Number(todayRecord.actual_working_hours).toFixed(2)} h` : "—"}</td>
+                          <td>{todayRecord ? `${Number(todayRecord.credited_working_hours).toFixed(2)} h` : "—"}</td>
+                          <td>{todayRecord?.status || "No record"}</td>
+                          <td>{Number(engineer.monthlyActualWorkingHours).toFixed(2)} h</td>
+                          <td>{Number(engineer.monthlyCreditedWorkingHours).toFixed(2)} h</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
 
       <section className="hr-card">
         <div className="hr-card-title">

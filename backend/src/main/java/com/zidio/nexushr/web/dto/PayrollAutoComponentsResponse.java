@@ -1,6 +1,7 @@
 package com.zidio.nexushr.web.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record PayrollAutoComponentsResponse(
         Long employeeId,
@@ -24,5 +25,12 @@ public record PayrollAutoComponentsResponse(
         BigDecimal leaveDeduction,
         int unpaidLeaveMinutes,
         BigDecimal unpaidLeaveDeduction,
-        BigDecimal monthlyPayable) {
+        BigDecimal monthlyPayable,
+        int attendancePenaltyMinutes,
+        long lateFlagCount,
+        long yellowFlagCount,
+        long redFlagCount,
+        List<AttendancePenaltyDetail> attendancePenaltyDetails,
+        BigDecimal attendancePenaltyDeduction) {
 }
+

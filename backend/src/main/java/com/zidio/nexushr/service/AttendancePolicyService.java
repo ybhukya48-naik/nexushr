@@ -121,8 +121,9 @@ public class AttendancePolicyService {
             // a check-out time and are skipped above.
             markInactiveChrome(record, gap);
         } else if (Boolean.TRUE.equals(record.getYellowFlag())) {
-            // Activity resumed: clear the inactivity flag for the current session.
+            // Activity resumed: clear the inactivity flag and rebuild monthly penalties.
             record.setYellowFlag(false);
+            applyMonthPenalties(record);
         }
         record.setLastActivityAt(now);
         return attendanceRepository.save(record);
@@ -379,43 +380,92 @@ public class AttendancePolicyService {
     }
 
     private void applyMonthPenalties(AttendanceRecord record) {
-        if (record.getEmployee() == null || record.getEmployee().getId() == null || record.getAttendanceDate() == null) {
+        if (record == null
+                || record.getEmployee() == null
+                || record.getEmployee().getId() == null
+                || record.getAttendanceDate() == null) {
             return;
         }
+
         YearMonth month = YearMonth.from(record.getAttendanceDate());
-        List<AttendanceRecord> rows = new ArrayList<>(attendanceRepository
-                .findByEmployee_IdAndAttendanceDateBetween(
+
+        List<AttendanceRecord> rows = new ArrayList<>(
+                attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(
                         record.getEmployee().getId(),
                         month.atDay(1),
                         month.atEndOfMonth()));
+
         if (record.getId() != null) {
             rows.removeIf(row -> record.getId().equals(row.getId()));
         }
+
         rows.add(record);
 
-        int deducted = 0;
-        StringBuilder note = new StringBuilder();
-        long lateDays = rows.stream().filter(row -> Boolean.TRUE.equals(row.getLateWarning())).count();
-        if (lateDays >= AttendanceRules.WARNINGS_BEFORE_PENALTY) {
-            deducted += AttendanceRules.LATE_DEDUCT_MINUTES;
-            note.append("3 late arrivals: 2 hours deducted. ");
+        rows.sort(
+                java.util.Comparator
+                        .comparing(AttendanceRecord::getAttendanceDate)
+                        .thenComparing(
+                                AttendanceRecord::getId,
+                                java.util.Comparator.nullsLast(Long::compareTo)));
+
+        // Clear previous monthly allocations before rebuilding them.
+        for (AttendanceRecord row : rows) {
+            row.setDeductedMinutes(0);
+            row.setPenaltyNote(null);
         }
-        long yellowDays = rows.stream().filter(row -> Boolean.TRUE.equals(row.getYellowFlag())).count();
-        if (yellowDays >= AttendanceRules.WARNINGS_BEFORE_PENALTY) {
-            deducted += AttendanceRules.HALF_DAY_MINUTES;
-            note.append("3 yellow inactivity flags: half day deducted. ");
+
+        List<AttendanceRecord> lateFlags = rows.stream()
+                .filter(row -> Boolean.TRUE.equals(row.getLateWarning()))
+                .toList();
+
+        List<AttendanceRecord> yellowFlags = rows.stream()
+                .filter(row -> Boolean.TRUE.equals(row.getYellowFlag()))
+                .toList();
+
+        List<AttendanceRecord> redFlags = rows.stream()
+                .filter(row -> Boolean.TRUE.equals(row.getRedFlag()))
+                .toList();
+
+        int threshold = AttendanceRules.WARNINGS_BEFORE_PENALTY;
+
+        if (lateFlags.size() >= threshold) {
+            addMonthlyPenalty(
+                    lateFlags.get(threshold - 1),
+                    AttendanceRules.LATE_DEDUCT_MINUTES,
+                    "3 late arrivals: 2 hours deducted.");
         }
-        long redDays = rows.stream().filter(row -> Boolean.TRUE.equals(row.getRedFlag())).count();
-        if (redDays >= AttendanceRules.WARNINGS_BEFORE_PENALTY) {
-            deducted += AttendanceRules.HALF_DAY_MINUTES;
-            note.append("3 red lunch-return flags: half day deducted. ");
+
+        if (yellowFlags.size() >= threshold) {
+            addMonthlyPenalty(
+                    yellowFlags.get(threshold - 1),
+                    AttendanceRules.HALF_DAY_MINUTES,
+                    "3 yellow inactivity flags: half day deducted.");
         }
-        int alreadyOnOtherDays = rows.stream()
-                .filter(row -> row != record)
-                .mapToInt(row -> zero(row.getDeductedMinutes()))
-                .sum();
-        record.setDeductedMinutes(Math.max(0, deducted - alreadyOnOtherDays));
-        record.setPenaltyNote(note.length() == 0 ? null : note.toString().trim());
+
+        if (redFlags.size() >= threshold) {
+            addMonthlyPenalty(
+                    redFlags.get(threshold - 1),
+                    AttendanceRules.HALF_DAY_MINUTES,
+                    "3 red lunch-return flags: half day deducted.");
+        }
+
+        attendanceRepository.saveAll(rows);
+    }
+
+    private void addMonthlyPenalty(
+            AttendanceRecord record,
+            int minutes,
+            String reason) {
+
+        record.setDeductedMinutes(
+                zero(record.getDeductedMinutes()) + minutes);
+
+        String existing = record.getPenaltyNote();
+
+        record.setPenaltyNote(
+                existing == null || existing.isBlank()
+                        ? reason
+                        : existing + " " + reason);
     }
 
     private void audit(AttendanceRecord record, Employee actor, String action, String detail) {

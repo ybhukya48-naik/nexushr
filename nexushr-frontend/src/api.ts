@@ -1016,6 +1016,19 @@ export interface PayrollAutoComponentsResponse {
   unpaidLeaveMinutes: number;
   unpaidLeaveDeduction: number;
   monthlyPayable: number;
+  attendancePenaltyMinutes: number;
+  attendancePenaltyDeduction: number;
+  lateFlagCount: number;
+  yellowFlagCount: number;
+  redFlagCount: number;
+  attendancePenaltyDetails: {
+    attendanceDate: string;
+    lateWarning: boolean;
+    yellowFlag: boolean;
+    redFlag: boolean;
+    deductedMinutes: number;
+    penaltyNote: string | null;
+  }[];
 }
 
 export interface PayrollEditRequest {
@@ -1458,5 +1471,45 @@ export function deleteEmployeeWorkingHoursSettings(employeeId: number) {
   return request<void>(
     `/working-hours-settings/employee/${employeeId}`,
     { method: "DELETE" },
+  );
+}
+
+export interface CyondSiteEngineerDay {
+  date: string;
+  status?: string;
+  actual_working_minutes: number;
+  actual_working_hours: number;
+  credited_working_minutes: number;
+  credited_working_hours: number;
+}
+
+export interface CyondSiteEngineer {
+  name: string;
+  nexusEmployeeId: number;
+  nexusEmployeeCode: string;
+  nexusEmployeeName: string;
+  days: CyondSiteEngineerDay[];
+  monthlyActualWorkingMinutes: number;
+  monthlyActualWorkingHours: number;
+  monthlyCreditedWorkingMinutes: number;
+  monthlyCreditedWorkingHours: number;
+}
+
+export interface CyondSiteEngineerAttendanceResponse {
+  success: boolean;
+  month: string;
+  timezone: string;
+  monthComplete: boolean;
+  engineerCount: number;
+  totalActualWorkingMinutes: number;
+  totalActualWorkingHours: number;
+  totalCreditedWorkingMinutes: number;
+  totalCreditedWorkingHours: number;
+  engineers: CyondSiteEngineer[];
+}
+
+export function getCyondSiteEngineerAttendance(month: string) {
+  return request<CyondSiteEngineerAttendanceResponse>(
+    `/cyond-site-engineer-attendance?month=${encodeURIComponent(month)}`,
   );
 }

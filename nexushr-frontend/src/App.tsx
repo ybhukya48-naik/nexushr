@@ -1574,7 +1574,7 @@ function EmployeeDashboard() {
         const historyExtra = records.reduce((sum, row) => sum + dayExtraSeconds(row, clockNow), 0);
         const warnings = monthRows.filter((row) => row.yellowFlag).length;
         const workday = new Date().getDay() !== 0;
-        const onLunchNow = isLunchBreak(todayRecord, clockNow);
+        const onLunchNow = Boolean(todayRecord?.lunchStartedAt) || isLunchBreak(todayRecord, clockNow);
         const notices = [
           workday && !todayRecord?.checkInTime ? "Check-in is missing today." : "",
           todayRecord?.checkInTime && !todayRecord.checkOutTime && todaySeconds < 9 * 60 * 60
@@ -1621,8 +1621,12 @@ function EmployeeDashboard() {
           ? "No check-in yet"
           : `Check in ${formatClock(todayRecord.checkInTime)}  ${todayRecord.checkOutTime ? `Check out ${formatClock(todayRecord.checkOutTime)}` : "Still in"}  ${formatHoursSeconds(todaySeconds)}`;
         const onLunch = onLunchNow;
-        const lunchStarted = onLunch ? new Date(String(todayRecord?.checkOutTime)).getTime() : 0;
-        const lunchSeconds = lunchStarted
+        const lunchStartValue = todayRecord?.lunchStartedAt ||
+          (isLunchBreak(todayRecord, clockNow) ? todayRecord?.checkOutTime : null);
+        const lunchStarted = onLunch && lunchStartValue
+          ? new Date(String(lunchStartValue)).getTime()
+          : 0;
+        const lunchSeconds = lunchStarted && !Number.isNaN(lunchStarted)
           ? Math.max(0, Math.floor((clockNow.getTime() - lunchStarted) / 1000))
           : Math.max(0, (todayRecord?.breakMinutes ?? 0) * 60);
         const clockSeconds = onLunch ? lunchSeconds : showingExtra ? todayExtra : todaySeconds;
@@ -1709,7 +1713,7 @@ function EmployeeDashboard() {
                     <strong>{formatHoursSeconds(clockSeconds)}</strong>
                     <em>{clockLabel}</em>
                     <div className="attendance-actions">
-                      <button className="secondary-button" type="button" disabled={punching || !isWindowsComputer() || !checkedIn || todaySeconds >= 9 * 60 * 60} onClick={() => void punchLunch("out")}>
+                      <button className="secondary-button" type="button" disabled={punching || !isWindowsComputer() || !checkedIn || onLunch || todaySeconds >= 9 * 60 * 60} onClick={() => void punchLunch("out")}>
                         Start lunch
                       </button>
                       <button className="secondary-button" type="button" disabled={punching || !isWindowsComputer() || !onLunch} onClick={() => void punchLunch("in")}>
