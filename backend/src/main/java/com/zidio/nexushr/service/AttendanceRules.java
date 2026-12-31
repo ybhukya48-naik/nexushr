@@ -98,15 +98,25 @@ public final class AttendanceRules {
     }
 
     /**
+     * Counts active work plus actual completed lunch, without the payable-day cap.
+     * Overtime is calculated from this value; salary remains capped separately.
+     */
+    public static int countedMinutes(
+            int activeWorkMinutes, int completedLunchMinutes, boolean lunchCompleted) {
+        long active = Math.max(0, activeWorkMinutes);
+        long lunch = lunchCompleted
+                ? Math.min(LUNCH_MINUTES, Math.max(0, completedLunchMinutes))
+                : 0;
+        return (int) Math.min(Integer.MAX_VALUE, active + lunch);
+    }
+
+    /**
      * Counts active work plus actual completed lunch, capped at 9 hours.
      */
     public static int payableWorkMinutes(
             int activeWorkMinutes, int completedLunchMinutes, boolean lunchCompleted) {
-        int active = Math.max(0, activeWorkMinutes);
-        int lunch = lunchCompleted
-                ? Math.min(LUNCH_MINUTES, Math.max(0, completedLunchMinutes))
-                : 0;
-        return Math.min(PRESENCE_MINUTES, active + lunch);
+        return Math.min(PRESENCE_MINUTES,
+                countedMinutes(activeWorkMinutes, completedLunchMinutes, lunchCompleted));
     }
 
     public static int workedMinutes(LocalDateTime start, LocalDateTime end) {

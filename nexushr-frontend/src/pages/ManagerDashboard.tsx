@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { getCurrentEmployee, getEmployees, type EmployeeResponse } from "../api";
 import {
   checkOut,
@@ -8,6 +8,8 @@ import {
   getAttendanceByDate,
   dayCountedSeconds,
   dayExtraSeconds,
+  presenceSeconds,
+  lunchCountedMinutes,
   formatHoursSeconds,
   isLunchBreak,
   isWindowsComputer,
@@ -117,8 +119,9 @@ export default function ManagerDashboard() {
   const extraSeconds = dayExtraSeconds(myRecord, clockNow);
   const lunchStarted = onLunch ? new Date(String(myRecord?.checkOutTime)).getTime() : 0;
   const lunchSeconds = lunchStarted ? Math.max(0, Math.floor((clockNow.getTime() - lunchStarted) / 1000)) : 0;
-  const workSeconds =
-    dayCountedSeconds(myRecord, clockNow) + dayExtraSeconds(myRecord, clockNow);
+  const activeWorkSeconds = presenceSeconds(myRecord, clockNow);
+  const actualLunchSeconds = lunchCountedMinutes(myRecord, clockNow) * 60;
+  const countedSeconds = dayCountedSeconds(myRecord, clockNow);
 
   async function punchSelf(kind: "out" | "in") {
     if (!me) return;
@@ -169,7 +172,7 @@ export default function ManagerDashboard() {
         : status === "HOLIDAY" ? "Holiday"
         : status === "INACTIVE" ? "Inactive"
         : "No check-in";
-      return { in: "", out: "", status: label, hours: "0h 0m" };
+      return { in: "", out: "", status: label, hours: "0h 0m", overtime: "0h 0m 0s" };
     }
     const minutes = Math.floor(dayCountedSeconds(row, clockNow) / 60);
     const out = shownCheckOut(row);
@@ -186,6 +189,7 @@ export default function ManagerDashboard() {
       status,
       hours: `${Math.floor(minutes / 60)}h ${minutes % 60}m`,
       reason: row.checkoutReason ? checkoutReasonLabel(row.checkoutReason) : "",
+      overtime: formatHoursSeconds(dayExtraSeconds(row, clockNow)),
     };
   }
 
@@ -238,8 +242,26 @@ export default function ManagerDashboard() {
         </div>
         <div className="hr-timer" aria-live="polite">
           <span>{idleOut ? "Checked out" : onLunch ? "Lunch timer" : finishedDay && dayFull ? "Extra hours" : finishedDay ? "Checked out" : "Work timer"}</span>
-          <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
+          <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatHoursSeconds(activeWorkSeconds)}</strong>
           <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "Actual lunch is included in paid hours, up to 60 minutes. Daily paid hours are capped at 9 hours." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
+        </div>
+        <div className="manager-attendance-breakdown">
+          <div>
+            <span>Active work</span>
+            <strong>{formatHoursSeconds(activeWorkSeconds)}</strong>
+          </div>
+          <div>
+            <span>Paid lunch</span>
+            <strong>{formatHoursSeconds(actualLunchSeconds)}</strong>
+          </div>
+          <div>
+            <span>Counted hours</span>
+            <strong>{formatHoursSeconds(countedSeconds)}</strong>
+          </div>
+          <div>
+            <span>Overtime</span>
+            <strong>{formatHoursSeconds(extraSeconds)}</strong>
+          </div>
         </div>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>
@@ -277,7 +299,8 @@ export default function ManagerDashboard() {
                   <th>Check out</th>
                   <th>Checkout reason</th>
                   <th>Status</th>
-                  <th>Hours</th>
+                  <th>Counted hours</th>
+                  <th>Overtime</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,6 +315,7 @@ export default function ManagerDashboard() {
                       <td>{att.reason}</td>
                       <td>{att.status}</td>
                       <td>{att.hours}</td>
+                      <td>{att.overtime}</td>
                     </tr>
                   );
                 })}
@@ -303,3 +327,5 @@ export default function ManagerDashboard() {
     </div>
   );
 }
+
+

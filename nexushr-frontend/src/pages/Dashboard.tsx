@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   downloadPayslipPdf,
@@ -830,8 +830,8 @@ export default function Dashboard() {
                             <br />
                             <small>{engineer.nexusEmployeeCode}</small>
                           </td>
-                          <td>{todayRecord ? `${Number(todayRecord.actual_working_hours).toFixed(2)} h` : "—"}</td>
-                          <td>{todayRecord ? `${Number(todayRecord.credited_working_hours).toFixed(2)} h` : "—"}</td>
+                          <td>{todayRecord ? `${Number(todayRecord.actual_working_hours).toFixed(2)} h` : "â€”"}</td>
+                          <td>{todayRecord ? `${Number(todayRecord.credited_working_hours).toFixed(2)} h` : "â€”"}</td>
                           <td>{todayRecord?.status || "No record"}</td>
                           <td>{Number(engineer.monthlyActualWorkingHours).toFixed(2)} h</td>
                           <td>{Number(engineer.monthlyCreditedWorkingHours).toFixed(2)} h</td>
@@ -1224,7 +1224,7 @@ export default function Dashboard() {
           <strong>{onLunch ? formatTimer(lunchSeconds) : finishedDay && dayFull ? formatHoursSeconds(extraSeconds) : formatTimer(workSeconds)}</strong>
           <em>{idleOut ? "Desktop was idle for more than 30 minutes. Check in again to continue." : onLunch ? "Actual lunch is included in paid hours, up to 60 minutes. Daily paid hours are capped at 9 hours." : finishedDay && dayFull ? (extraSeconds > 0 ? "Extra hours after the 9 hour day." : "Working hours are complete.") : finishedDay ? "Checked out. Lunch starts only from Start lunch." : selfOpen ? "Click Start lunch to pause. Check out does not start lunch." : "Check in to start the day."}</em>
         </div>
-        <p className="hr-empty">Today: {formatTimer(workSeconds)}  Lunch: {formatTimer((myRecord?.breakMinutes ?? 0) * 60 + lunchSeconds)}  Today extra: {formatTimer(extraSeconds)}</p>
+        <p className="hr-empty">Today: {formatTimer(workSeconds)}  Lunch: {formatTimer((myRecord?.lunchMinutes ?? 0) * 60 + lunchSeconds)}  Today extra: {formatTimer(extraSeconds)}</p>
         <p className="hr-empty">This month: {formatTimer(selfMonthSeconds)}  Extra: {formatTimer(selfMonthExtraSeconds)}  History: {formatTimer(selfHistorySeconds)} across {selfHistory.length} days</p>
         <div className="attendance-actions">
           <button className="primary-button" type="button" disabled={punching || !windowsPunch || !me || selfOpen} onClick={() => void punchSelf("in")}>
@@ -1453,3 +1453,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

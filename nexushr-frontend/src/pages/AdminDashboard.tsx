@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getAdminOverview,
@@ -336,7 +336,7 @@ export default function AdminDashboard() {
         {!windowsPunch && <p className="hr-empty">Check in and check out work on a Windows or Mac computer.</p>}
         <div className="hr-attendance-meta">
           <span>Working hours: {formatTimer(workSeconds)}</span>
-          <span>Lunch: {selfOnLunch ? formatTimer(lunchSeconds) : `${myRecord?.breakMinutes ?? 0}m`}</span>
+          <span>Lunch: {formatTimer((myRecord?.lunchMinutes ?? 0) * 60 + lunchSeconds)}</span>
           <span>Inactivity: {formatTimer(inactivitySeconds)}</span>
           <span>Overtime: {formatHoursSeconds(extraSeconds)}</span>
         </div>
@@ -460,3 +460,4 @@ function Leader({ person, reports }: { person: AdminEmployeeRow; reports: AdminE
     </div>
   );
 }
+

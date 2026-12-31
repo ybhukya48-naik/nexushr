@@ -19,6 +19,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -233,4 +234,47 @@ class AttendancePolicyServiceTest {
         assertThat(record.getClosedWorkMinutes()).isEqualTo(
                 AttendanceRules.sessionMinutes(now.minusHours(3), lastActivity));
     }
-}
+
+    @Test
+    void monthlyPenaltiesRepeatForEveryCompleteGroupOfThreeFlags() {
+        Employee employee = new Employee();
+        employee.setId(99L);
+
+        List<AttendanceRecord> records = new java.util.ArrayList<>();
+
+        for (int i = 1; i <= 6; i++) {
+            AttendanceRecord record = new AttendanceRecord();
+            record.setId((long) i);
+            record.setEmployee(employee);
+            record.setAttendanceDate(LocalDate.of(2026, 11, i));
+            record.setLateWarning(true);
+            record.setYellowFlag(true);
+            record.setRedFlag(true);
+            records.add(record);
+        }
+
+        when(attendanceRepository.findByEmployee_IdAndAttendanceDateBetween(
+                eq(99L), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(records);
+
+        attendancePolicyService.applyMonthPenalties(records.get(5));
+
+        // Third flag in each category receives the first penalty.
+        assertThat(records.get(2).getDeductedMinutes()).isEqualTo(600);
+
+        // Sixth flag in each category receives the second penalty.
+        assertThat(records.get(5).getDeductedMinutes()).isEqualTo(600);
+
+        assertThat(records.get(2).getPenaltyNote())
+                .contains("Every 3 late arrivals")
+                .contains("Every 3 yellow inactivity flags")
+                .contains("Every 3 red lunch-return flags");
+
+        // Recalculation must rebuild allocations, not duplicate them.
+        attendancePolicyService.applyMonthPenalties(records.get(5));
+
+        assertThat(records.get(2).getDeductedMinutes()).isEqualTo(600);
+        assertThat(records.get(5).getDeductedMinutes()).isEqualTo(600);
+
+        verify(attendanceRepository, org.mockito.Mockito.times(2)).saveAll(any());
+    }}

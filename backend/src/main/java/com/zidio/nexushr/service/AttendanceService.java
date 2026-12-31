@@ -162,10 +162,11 @@ public class AttendanceService {
             validateCheckTimes(checkIn, checkOut);
 
             int workMinutes = AttendanceRules.workedMinutes(checkIn, checkOut);
+            int countedMinutes = AttendanceRules.sessionMinutes(checkIn, checkOut);
 
             attendanceRecord.setWorkMinutes(workMinutes);
             attendanceRecord.setOvertimeMinutes(
-                    calculateOvertimeMinutes(workMinutes)
+                    calculateOvertimeMinutes(countedMinutes)
             );
         } else {
             attendanceRecord.setWorkMinutes(0);
@@ -275,9 +276,10 @@ public class AttendanceService {
                 : 0;
         record.setOvertimeMinutes(calculateOvertimeMinutes(
                 record.isManualLunch()
-                        ? AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), completedLunch, completedLunch > 0)
-                        : AttendanceRules.payableWorkMinutes(
-                                day.closedWorkMinutes(), day.breakMinutes(), record.isLunchTaken())));
+                        ? AttendanceRules.countedMinutes(
+                                day.closedWorkMinutes(), completedLunch, completedLunch > 0)
+                        : AttendanceRules.countedMinutes(
+                                day.closedWorkMinutes(), 0, false)));
         if (selfieAttached) {
             record.setSelfieCaptured(true);
         }
@@ -355,11 +357,9 @@ public class AttendanceService {
         int activeMinutes = record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes();
         record.setOvertimeMinutes(calculateOvertimeMinutes(
                 record.isManualLunch()
-                        ? AttendanceRules.payableWorkMinutes(activeMinutes, completedLunch, completedLunch > 0)
-                        : AttendanceRules.payableWorkMinutes(
-                                activeMinutes,
-                                record.getBreakMinutes() == null ? 0 : record.getBreakMinutes(),
-                                record.isLunchTaken())));
+                        ? AttendanceRules.countedMinutes(
+                                activeMinutes, completedLunch, completedLunch > 0)
+                        : AttendanceRules.countedMinutes(activeMinutes, 0, false)));
 
         if (record.getLateArrivalMinutes() == null) {
             record.setLateArrivalMinutes(
@@ -416,7 +416,7 @@ public class AttendanceService {
                         Math.max(0, record.getLunchMinutes() == null ? 0 : record.getLunchMinutes()))
                 : 0;
         record.setOvertimeMinutes(calculateOvertimeMinutes(
-                AttendanceRules.payableWorkMinutes(activeMinutes, completedLunch, completedLunch > 0)));
+                AttendanceRules.countedMinutes(activeMinutes, completedLunch, completedLunch > 0)));
         record.setEmployee(employee);
         return attendanceRepository.save(record);
     }
@@ -559,7 +559,7 @@ public class AttendanceService {
         if (closed == 0) {
             return record.getWorkMinutes() == null ? 0 : record.getWorkMinutes();
         }
-        return AttendanceRules.payableWorkMinutes(closed, breakMinutes, record.isLunchTaken());
+        return AttendanceRules.payableWorkMinutes(closed, breakMinutes);
     }
 
     private void restoreClockedWork(AttendanceRecord record) {
@@ -572,13 +572,14 @@ public class AttendanceService {
             closed = Math.max(closed, AttendanceRules.sessionMinutes(
                     record.getCheckInTime(), record.getCheckOutTime()));
         }
-        int payable = AttendanceRules.payableWorkMinutes(closed, breakMinutes, record.isLunchTaken());
+        int payable = AttendanceRules.payableWorkMinutes(closed, breakMinutes);
         boolean automaticLogout = Boolean.TRUE.equals(record.getBlueFlag())
                 && "CLOSED".equalsIgnoreCase(record.getAttendanceStatus());
         if (automaticLogout) {
             payable = Math.min(AttendanceRules.PRESENCE_MINUTES, payable);
         }
-        int overtime = calculateOvertimeMinutes(payable);
+        int counted = AttendanceRules.countedMinutes(closed, 0, false);
+        int overtime = automaticLogout ? 0 : calculateOvertimeMinutes(counted);
         int stored = record.getWorkMinutes() == null ? 0 : record.getWorkMinutes();
         int storedClosed = record.getClosedWorkMinutes() == null ? 0 : record.getClosedWorkMinutes();
         int storedOvertime = record.getOvertimeMinutes() == null ? 0 : record.getOvertimeMinutes();
@@ -636,7 +637,7 @@ public class AttendanceService {
         record.setBreakMinutes(day.breakMinutes());
         record.setWorkMinutes(record.isManualLunch()
                 ? Math.min(AttendanceRules.PRESENCE_MINUTES, day.closedWorkMinutes())
-                : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes(), record.isLunchTaken()));
+                : AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), day.breakMinutes()));
         record.setAttendanceStatus(day.status());
     }
 
@@ -1012,7 +1013,10 @@ public class AttendanceService {
                         int lateMinutes = calculateLateArrivalMinutes(checkIn);
                         record.setLateArrivalMinutes(lateMinutes);
                         record.setLateWarning(lateMinutes > 0);
-                        record.setOvertimeMinutes(calculateOvertimeMinutes(workMinutes));
+                        int countedMinutes = checkOut == null
+                                ? 0
+                                : AttendanceRules.sessionMinutes(checkIn, checkOut);
+                        record.setOvertimeMinutes(calculateOvertimeMinutes(countedMinutes));
 
                         recordsToSave.add(record);
                         affectedEmployees.add(employee);
@@ -1132,7 +1136,9 @@ public class AttendanceService {
                 record.setLateArrivalMinutes(lateMinutes);
                 record.setLateWarning(lateMinutes > 0);
                 record.setAttendanceStatus("CLOSED");
-                record.setOvertimeMinutes(calculateOvertimeMinutes(workMinutes));
+                int countedMinutes = AttendanceRules.sessionMinutes(
+                        parsed.checkIn(), parsed.checkOut());
+                record.setOvertimeMinutes(calculateOvertimeMinutes(countedMinutes));
                 attendanceRepository.save(record);
                 affected.add(employee);
                 if (exists) {

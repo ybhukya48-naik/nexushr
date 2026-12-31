@@ -35,7 +35,7 @@ class AttendanceRulesTest {
 
         assertEquals(AttendanceRules.WORK_MINUTES, day.closedWorkMinutes());
         assertEquals(45, day.breakMinutes());
-        assertEquals(525, AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), 45, true));
+        assertEquals(480, AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), 45));
     }
 
     @Test
@@ -62,8 +62,8 @@ class AttendanceRulesTest {
         day.checkOut(in.plusHours(9));
 
         assertEquals(60, day.breakMinutes());
-        assertEquals(AttendanceRules.PRESENCE_MINUTES,
-                AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), 60, true));
+        assertEquals(AttendanceRules.WORK_MINUTES,
+                AttendanceRules.payableWorkMinutes(day.closedWorkMinutes(), 60));
     }
 
     @Test

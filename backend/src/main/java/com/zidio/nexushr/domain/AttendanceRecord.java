@@ -215,7 +215,7 @@ public class AttendanceRecord {
             if (!earlierDay || deadline == null || now.isBefore(deadline)) {
                 return presence;
             }
-            return AttendanceRules.payableWorkMinutes(presence, breaks, lunchTaken);
+            return AttendanceRules.payableWorkMinutes(presence, breaks);
         }
         return workMinutes;
     }
@@ -234,7 +234,34 @@ public class AttendanceRecord {
 
     public Integer getOvertimeMinutes() {
         if (manualLunch && checkOutTime == null && checkInTime != null) {
-            return Math.max(0, getWorkMinutes() - AttendanceRules.PRESENCE_MINUTES);
+            int closed = closedWorkMinutes == null ? 0 : closedWorkMinutes;
+            int active = 0;
+
+            if (lunchStartedAt == null && sessionStartedAt != null) {
+                LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+                LocalDateTime end = now;
+
+                if (employee != null && !employee.isSiteVisitor()) {
+                    LocalDateTime confirmed = AttendanceRules.inactivityMeasuredFrom(
+                            lastActivityAt, sessionStartedAt);
+                    if (confirmed != null
+                            && now.isAfter(confirmed.plusMinutes(
+                                    AttendanceRules.INACTIVE_LIMIT_MINUTES))) {
+                        end = confirmed;
+                    }
+                }
+
+                active = AttendanceRules.sessionMinutes(sessionStartedAt, end);
+            }
+
+            int lunch = lunchTaken && lunchStartedAt == null
+                    ? Math.min(AttendanceRules.LUNCH_MINUTES,
+                            Math.max(0, lunchMinutes == null ? 0 : lunchMinutes))
+                    : 0;
+
+            long counted = (long) closed + active + lunch;
+            return (int) Math.min(Integer.MAX_VALUE,
+                    Math.max(0L, counted - AttendanceRules.PRESENCE_MINUTES));
         }
         return overtimeMinutes;
     }

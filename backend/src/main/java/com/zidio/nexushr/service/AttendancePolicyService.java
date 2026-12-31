@@ -379,7 +379,7 @@ public class AttendancePolicyService {
         return auditRepository.findTop100ByEmployeeIdOrderByCreatedAtDesc(employeeId);
     }
 
-    private void applyMonthPenalties(AttendanceRecord record) {
+    void applyMonthPenalties(AttendanceRecord record) {
         if (record == null
                 || record.getEmployee() == null
                 || record.getEmployee().getId() == null
@@ -428,25 +428,25 @@ public class AttendancePolicyService {
 
         int threshold = AttendanceRules.WARNINGS_BEFORE_PENALTY;
 
-        if (lateFlags.size() >= threshold) {
+        for (int i = threshold - 1; i < lateFlags.size(); i += threshold) {
             addMonthlyPenalty(
-                    lateFlags.get(threshold - 1),
+                    lateFlags.get(i),
                     AttendanceRules.LATE_DEDUCT_MINUTES,
-                    "3 late arrivals: 2 hours deducted.");
+                    "Every 3 late arrivals: 2 hours deducted.");
         }
 
-        if (yellowFlags.size() >= threshold) {
+        for (int i = threshold - 1; i < yellowFlags.size(); i += threshold) {
             addMonthlyPenalty(
-                    yellowFlags.get(threshold - 1),
+                    yellowFlags.get(i),
                     AttendanceRules.HALF_DAY_MINUTES,
-                    "3 yellow inactivity flags: half day deducted.");
+                    "Every 3 yellow inactivity flags: half day deducted.");
         }
 
-        if (redFlags.size() >= threshold) {
+        for (int i = threshold - 1; i < redFlags.size(); i += threshold) {
             addMonthlyPenalty(
-                    redFlags.get(threshold - 1),
+                    redFlags.get(i),
                     AttendanceRules.HALF_DAY_MINUTES,
-                    "3 red lunch-return flags: half day deducted.");
+                    "Every 3 red lunch-return flags: half day deducted.");
         }
 
         attendanceRepository.saveAll(rows);

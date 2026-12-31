@@ -1,4 +1,4 @@
-﻿import { isCompanyMatch } from "../utils/company";
+import { isCompanyMatch } from "../utils/company";
 import { getWorkspaceCompany } from "../utils/workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -791,7 +791,7 @@ export default function Payroll() {
                       <div><span>Total working hours</span><strong>{(autoComponents.workedMinutes / 60).toFixed(2)}h</strong></div>
                       <div><span>Daily working hours</span><strong>{autoComponents.dailyWorkingHours.toFixed(2)}h</strong></div>
                       <div><span>Daily earnings</span><strong>{money(autoComponents.dailyEarnings)}</strong></div>
-                      <div><span>Overtime earnings</span><strong>{money(autoComponents.overtimeAmount)}</strong></div>
+                      <div><span>Unpaid overtime</span><strong>{hoursMinutes(autoComponents.overtimeMinutes)}</strong></div>
                       <div className="payroll-payable"><span>Monthly payable salary</span><strong>{money(autoComponents.monthlyPayable)}</strong></div>
                     </div>
 
