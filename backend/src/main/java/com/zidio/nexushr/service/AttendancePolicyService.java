@@ -329,7 +329,8 @@ public class AttendancePolicyService {
         record.setSessionIdleMinutes(zero(record.getSessionIdleMinutes()) + gap);
         applyMonthPenalties(record);
         audit(record, record.getEmployee(), "YELLOW_FLAG",
-                "System inactive for " + gap + " minutes. Three yellow flags in a month deduct half a day.");
+                "Client inactivity threshold reached: no activity was recorded for " + gap
+                    + " minutes (yellow warning threshold: 3 minutes). This warning does not automatically check out the employee. Automatic desktop-idle checkout uses the separate 30-minute threshold. Three yellow flags in a month trigger the existing half-day deduction.");
     }
 
     public void markMissedLunchReturn(AttendanceRecord record) {
@@ -493,4 +494,3 @@ public class AttendancePolicyService {
         return value == null ? 0 : value;
     }
 }
-

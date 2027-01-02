@@ -132,8 +132,9 @@ public class PayrollService {
         validateNonNegative("CTC", requestedCtc);
         boolean hasBase = employee.getBaseSalary() != null
                 && employee.getBaseSalary().compareTo(ZERO) > 0;
-        boolean hasAnnualCtc = employee.getAnnualCtc() != null && employee.getAnnualCtc().signum() > 0;
-        if (!hasBase && !hasAnnualCtc && requestedCtc.compareTo(ZERO) <= 0 && request.getBasicSalary() == null) {
+        boolean hasAnnualCtc = employee.getAnnualCtc() != null;
+        boolean hasRequestedCtc = request.getCtc() != null;
+        if (!hasBase && !hasAnnualCtc && !hasRequestedCtc && request.getBasicSalary() == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Enter a yearly CTC, or save a base salary greater than zero"
@@ -156,14 +157,14 @@ public class PayrollService {
             }
         }
 
-        BigDecimal monthlyCtc = requestedCtc.compareTo(ZERO) > 0
+        BigDecimal monthlyCtc = hasRequestedCtc
                 ? requestedCtc.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP)
                 : hasAnnualCtc
                 ? EmployeeCtc.monthly(employee)
                 : hasBase
                 ? employee.getBaseSalary()
                 : amount(request.getBasicSalary());
-        BigDecimal yearlyCtc = requestedCtc.compareTo(ZERO) > 0
+        BigDecimal yearlyCtc = hasRequestedCtc
                 ? requestedCtc
                 : hasAnnualCtc ? employee.getAnnualCtc()
                 : monthlyCtc.multiply(BigDecimal.valueOf(12)).setScale(2, RoundingMode.HALF_UP);
@@ -902,4 +903,3 @@ public class PayrollService {
                 && holiday.getHolidayDate().getYear() == 2027;
     }
 }
-

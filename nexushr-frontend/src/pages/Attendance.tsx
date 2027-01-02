@@ -93,6 +93,11 @@ export default function Attendance() {
     return attendance.readMyAttendanceCache();
   });
   const [audit, setAudit] = useState<attendance.AttendanceAuditEntry[]>([]);
+  const [selectedSummaryCard, setSelectedSummaryCard] = useState("");
+  const [summaryHistory, setSummaryHistory] = useState<attendance.AttendanceRecord[]>([]);
+  const [summaryLeaves, setSummaryLeaves] = useState<attendance.LeaveRequest[]>([]);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState("");
   const currentUsername = (
     localStorage.getItem("nexushr_user") ?? ""
   ).trim().toLowerCase();
@@ -487,12 +492,171 @@ export default function Attendance() {
       String(record.employee.id) === selectedEmployee,
   );
 
-  const visibleMetrics: attendance.AttendanceMetrics = {
-    ...calculateFallbackMetrics(selectedEmployee ? visibleRecords : companyRecords),
-    totalEmployees: selectedEmployee
-      ? 1
-      : companyEmployees.filter((employee) => employee.active !== false).length,
-  };
+  const summaryEmployees = isManagementRole
+    ? (selectedEmployee
+        ? companyEmployees.filter((employee) => String(employee.id) === selectedEmployee)
+        : companyEmployees)
+    : (currentEmployee ? [currentEmployee] : []);
+
+  const summaryRecords = isManagementRole
+    ? (selectedEmployee ? visibleRecords : companyRecords)
+    : companyRecords.filter(
+        (row) => Number(row.employee?.id) === Number(currentEmployee?.id),
+      );
+
+  const approvedFullDayLeave = (
+    employeeId: number,
+    day: string,
+    leaves: attendance.LeaveRequest[],
+  ) => leaves.some((leave) =>
+    Number(leave.employee?.id) === employeeId &&
+    leave.status === "APPROVED" &&
+    !leave.halfDay &&
+    normalizeAttendanceDate(leave.startDate) <= day &&
+    normalizeAttendanceDate(leave.endDate) >= day
+  );
+
+  const isNonWorkingDay = (record?: attendance.AttendanceRecord) =>
+    record?.attendanceStatus === "HOLIDAY" ||
+    record?.attendanceStatus === "WEEK_OFF";
+
+  const absentCount = summaryEmployees.filter((employee) => {
+    const row = summaryRecords.find(
+      (item) => Number(item.employee?.id) === Number(employee.id),
+    );
+
+    if (row?.checkInTime || isNonWorkingDay(row)) {
+      return false;
+    }
+
+    return !approvedFullDayLeave(Number(employee.id), date, summaryLeaves);
+  }).length;
+
+  const summaryCards = [
+    {
+      key: "Present",
+      label: "Present",
+      count: summaryRecords.filter((row) => Boolean(row.checkInTime)).length,
+    },
+    { key: "Absent", label: "Absent", count: absentCount },
+    {
+      key: "Late",
+      label: "Late",
+      count: summaryRecords.filter(
+        (row) => Boolean(row.checkInTime) && row.lateArrivalMinutes > 0,
+      ).length,
+    },
+    {
+      key: "Missing out",
+      label: "Missing out",
+      count: summaryRecords.filter(
+        (row) => Boolean(row.checkInTime) && !row.checkOutTime,
+      ).length,
+    },
+    {
+      key: "On site",
+      label: "On site",
+      count: summaryRecords.filter(
+        (row) => Boolean(row.checkInTime) && Boolean(row.employee?.siteVisitor),
+      ).length,
+    },
+    {
+      key: "Checked out",
+      label: "Checked out",
+      count: summaryRecords.filter((row) => Boolean(row.checkOutTime)).length,
+    },
+  ];
+
+  async function openSummaryCard(cardKey: string) {
+    setSelectedSummaryCard(cardKey);
+    setSummaryLoading(true);
+    setSummaryError("");
+    setSummaryHistory([]);
+
+    try {
+      const end = new Date(`${date}T00:00:00`);
+      const start = new Date(end);
+      start.setDate(start.getDate() - 30);
+
+      const toDateKey = (value: Date) => {
+        const year = value.getFullYear();
+        const month = String(value.getMonth() + 1).padStart(2, "0");
+        const day = String(value.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+
+      const from = toDateKey(start);
+
+      const [rows, leaves] = await Promise.all([
+        isManagementRole
+          ? attendance.getAttendanceRange(from, date)
+          : currentEmployee
+            ? attendance.getEmployeeAttendance(currentEmployee.id)
+            : Promise.resolve([] as attendance.AttendanceRecord[]),
+        attendance.getLeaves(!isManagementRole),
+      ]);
+
+      const companyRows = rows.filter((row) =>
+        selectedCompany === "All Companies" ||
+        isCompanyMatch(row.employee?.companyCode, selectedCompany)
+      );
+
+      const employeeRows = isManagementRole
+        ? (selectedEmployee
+            ? companyRows.filter(
+                (row) => String(row.employee?.id) === selectedEmployee,
+              )
+            : companyRows)
+        : companyRows.filter(
+            (row) => Number(row.employee?.id) === Number(currentEmployee?.id),
+          );
+
+      setSummaryHistory(employeeRows);
+      setSummaryLeaves(Array.isArray(leaves) ? leaves : []);
+    } catch (err) {
+      setSummaryError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load attendance history for this summary.",
+      );
+    } finally {
+      setSummaryLoading(false);
+    }
+  }
+
+  const filteredSummaryHistory = summaryHistory.filter((row) => {
+    const day = normalizeAttendanceDate(row.attendanceDate);
+    const hasCheckIn = Boolean(row.checkInTime);
+    const hasCheckOut = Boolean(row.checkOutTime);
+    const approvedLeave = approvedFullDayLeave(
+      Number(row.employee?.id),
+      day,
+      summaryLeaves,
+    );
+
+    switch (selectedSummaryCard) {
+      case "Present":
+        return hasCheckIn;
+      case "Absent":
+        return !hasCheckIn && !isNonWorkingDay(row) && !approvedLeave;
+      case "Late":
+        return hasCheckIn && row.lateArrivalMinutes > 0;
+      case "Missing out":
+        return hasCheckIn && !hasCheckOut;
+      case "On site":
+        return hasCheckIn && Boolean(row.employee?.siteVisitor);
+      case "Checked out":
+        return hasCheckOut;
+      default:
+        return false;
+    }
+  });
+
+  const summaryDayCount = new Set(
+    filteredSummaryHistory.map(
+      (row) => normalizeAttendanceDate(row.attendanceDate),
+    ),
+  ).size;
 
   function formatTime(value?: string) {
     if (!value) {
@@ -799,7 +963,7 @@ export default function Attendance() {
       {canPunch && isToday && (
         <div className="ux-clock">
           <div>
-            <span>{formatDate(date)} · General shift 9:30–6:30 · {onLunch ? "On lunch" : sessionOpen ? "Checked in" : canResume ? "Checked out" : "Not checked in"}</span>
+            <span>{formatDate(date)} - General shift 9:30-6:30 - {onLunch ? "On lunch" : sessionOpen ? "Checked in" : canResume ? "Checked out" : "Not checked in"}</span>
             <strong>
               {String(Math.floor((actionEmployeeRecord ? attendance.clockedWorkMinutes(actionEmployeeRecord, currentTime) : 0) / 60)).padStart(2, "0")}
               :
@@ -826,31 +990,121 @@ export default function Attendance() {
 
       {metrics && (
         <div className="ux-balances">
-          <article>
-            <span>Present</span>
-            <strong>{visibleMetrics.present.toLocaleString()}</strong>
-          </article>
-          <article>
-            <span>Absent</span>
-            <strong>{Math.max(0, visibleMetrics.totalEmployees - visibleMetrics.present).toLocaleString()}</strong>
-          </article>
-          <article>
-            <span>Late</span>
-            <strong>{visibleMetrics.late.toLocaleString()}</strong>
-          </article>
-          <article>
-            <span>Missing out</span>
-            <strong>{Math.max(0, visibleMetrics.totalEmployees - visibleMetrics.present).toLocaleString()}</strong>
-          </article>
-          <article>
-            <span>On site</span>
-            <strong>{companyRecords.filter((row) => row.checkInTime && row.employee?.siteVisitor).length}</strong>
-          </article>
-          <article>
-            <span>Checked out</span>
-            <strong>{visibleMetrics.checkedOut.toLocaleString()}</strong>
-          </article>
+          {summaryCards.map((card) => (
+            <button
+              type="button"
+              key={card.key}
+              onClick={() => void openSummaryCard(card.key)}
+              aria-pressed={selectedSummaryCard === card.key}
+              title={`View date-wise ${card.label.toLowerCase()} attendance`}
+              style={{
+                cursor: "pointer",
+                textAlign: "left",
+                font: "inherit",
+                background: "transparent",
+                color: "inherit",
+                border: selectedSummaryCard === card.key
+                  ? "2px solid var(--accent, currentColor)"
+                  : undefined,
+              }}
+            >
+              <span>{card.label}</span>
+              <strong>{card.count.toLocaleString()}</strong>
+            </button>
+          ))}
         </div>
+      )}
+
+      {selectedSummaryCard && (
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <p className="eyebrow">Attendance details - Last 31 days</p>
+              <h3>{selectedSummaryCard} attendance</h3>
+              <p>
+                Selected date: {formatDate(date)} -
+                {" "}Current count: {
+                  summaryCards.find((card) => card.key === selectedSummaryCard)?.count ?? 0
+                } -
+                {" "}History entries: {filteredSummaryHistory.length} -
+                {" "}Days with matching entries: {summaryDayCount}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="panel-link"
+              onClick={() => {
+                setSelectedSummaryCard("");
+                setSummaryHistory([]);
+                setSummaryError("");
+              }}
+            >
+              Close
+            </button>
+          </div>
+
+          {summaryLoading && <p>Loading date-wise attendance...</p>}
+          {summaryError && <p role="alert">{summaryError}</p>}
+
+          {!summaryLoading && !summaryError && (
+            <div className="employees-table-wrap">
+              <table className="employees-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Employee</th>
+                    <th>Company</th>
+                    <th>Check in</th>
+                    <th>Check out</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSummaryHistory
+                    .slice()
+                    .sort((a, b) =>
+                      normalizeAttendanceDate(b.attendanceDate).localeCompare(
+                        normalizeAttendanceDate(a.attendanceDate),
+                      ),
+                    )
+                    .map((row) => (
+                      <tr key={`${row.employee?.id}-${normalizeAttendanceDate(row.attendanceDate)}-${row.id}`}>
+                        <td>{formatDate(normalizeAttendanceDate(row.attendanceDate))}</td>
+                        <td>{row.employee?.fullName ?? "-"}</td>
+                        <td>{row.employee?.companyCode ?? "-"}</td>
+                        <td>{formatTime(row.checkInTime)}</td>
+                        <td>{formatTime(row.checkOutTime)}</td>
+                        <td>
+                          {row.checkInTime
+                            ? row.checkOutTime
+                              ? "Checked out"
+                              : "Missing checkout"
+                            : approvedFullDayLeave(
+                                Number(row.employee?.id),
+                                normalizeAttendanceDate(row.attendanceDate),
+                                summaryLeaves,
+                              )
+                              ? "Approved leave"
+                              : row.attendanceStatus === "HOLIDAY"
+                                ? "Holiday"
+                                : row.attendanceStatus === "WEEK_OFF"
+                                  ? "Week off"
+                                  : "No check-in"}
+                        </td>
+                      </tr>
+                    ))}
+                  {filteredSummaryHistory.length === 0 && (
+                    <tr>
+                      <td colSpan={6}>
+                        No matching attendance history found for this card.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       <section className="panel attendance-records-panel">
@@ -960,7 +1214,7 @@ export default function Attendance() {
         {record?.checkInTime ? (
           <span className="attendance-time">{formatTime(record.checkInTime)}</span>
         ) : (
-          "—"
+          "-"
         )}
       </td>
 
@@ -970,7 +1224,7 @@ export default function Attendance() {
         ) : record?.checkInTime ? (
           <span className="attendance-time">Still in</span>
         ) : (
-          "—"
+          "-"
         )}
       </td>
 
@@ -978,7 +1232,7 @@ export default function Attendance() {
         {record?.checkInTime ? (
           <span className="attendance-work-duration">{workAndBreak(record).work}</span>
         ) : (
-          "—"
+          "-"
         )}
       </td>
 
@@ -1052,7 +1306,7 @@ export default function Attendance() {
         <div className="panel-header">
           <div>
             <p className="eyebrow">Last 30 days</p>
-            <h3>{historyPerson ? `${historyPerson.fullName} · last 30 days` : "Last 30 days"}</h3>
+            <h3>{historyPerson ? `${historyPerson.fullName} - last 30 days` : "Last 30 days"}</h3>
             {historyEmployeeId ? (
               <HoursTotals records={history} now={currentTime} />
             ) : (
@@ -1080,16 +1334,16 @@ export default function Attendance() {
                 return (
                 <tr key={date}>
                   <td>{formatDate(date)}</td>
-                  <td>{row ? formatTime(row.checkInTime) : "—"}</td>
-                  <td>{checkOut ? formatTime(checkOut) : row?.checkInTime ? "Still in" : "—"}</td>
+                  <td>{row ? formatTime(row.checkInTime) : "-"}</td>
+                  <td>{checkOut ? formatTime(checkOut) : row?.checkInTime ? "Still in" : "-"}</td>
                   <td>{row?.checkInTime
-                    ? `${formatAsHours(attendance.dayCountedMinutes(row, currentTime))} · ${attendance.isLunchBreak(row, currentTime) ? "On lunch" : row?.attendanceStatus === "IDLE" ? "Idle checkout" : attendance.dayIsComplete(row, currentTime) ? "Complete" : "Still in"}`
+                    ? `${formatAsHours(attendance.dayCountedMinutes(row, currentTime))} - ${attendance.isLunchBreak(row, currentTime) ? "On lunch" : row?.attendanceStatus === "IDLE" ? "Idle checkout" : attendance.dayIsComplete(row, currentTime) ? "Complete" : "Still in"}`
                     : row?.attendanceStatus === "LEAVE" ? "Leave"
                     : row?.attendanceStatus === "WEEK_OFF" ? "Week Off"
                     : row?.attendanceStatus === "HOLIDAY" ? "Holiday"
                     : row?.attendanceStatus === "INACTIVE" ? "Inactive"
                     : "No check-in"}</td>
-                  <td>{row?.checkInTime ? formatAsHours(attendance.dayExtraMinutes(row, currentTime)) : "—"}</td>
+                  <td>{row?.checkInTime ? formatAsHours(attendance.dayExtraMinutes(row, currentTime)) : "-"}</td>
                   {!hideAttendanceFlags && (
                     <td>
                       {[
@@ -1142,7 +1396,7 @@ export default function Attendance() {
               <tbody>
                 {audit.map((entry) => (
                   <tr key={entry.id}>
-                    <td>{formatTime(entry.createdAt)}</td>
+                    <td>{formatDate(String(entry.createdAt).slice(0, 10))} - {formatTime(entry.createdAt)}</td>
                     <td>{entry.actorName}</td>
                     <td>{entry.action}</td>
                     <td>{entry.detail}</td>
